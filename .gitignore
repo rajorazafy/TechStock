@@ -1,7 +1,6 @@
 /vendor/
 /.vscode/
 /.idea/
-/.env
 /database/*.sqlite
 /app/cache/*
 !/app/cache/.gitkeep
