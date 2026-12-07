@@ -12,6 +12,30 @@ Structure inspirée du squelette officiel [flightphp/skeleton](https://github.co
 
 ```bash
 composer install
+cp .env.example .env      # si le fichier .env n'existe pas encore
 composer db:init        # crée database/techstock.sqlite (schema.sql + seed.sql)
 composer start          # http://localhost:8000
+```
+
+Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`.
+
+## Structure
+
+```
+techstock/
+├── public/index.php        # point d'entrée web uniquement
+├── public/css/             # fichiers publics
+├── app/
+│   ├── config/             # bootstrap, services (DB, session, Dice), routes
+│   ├── Utils/              # Config, Env, DatabaseFactory
+│   ├── Controller/         # App\Controller\*  : code exécuté par les routes
+│   ├── Middleware/         # App\Middleware\*  : contrôles avant une route
+│   ├── Model/              # App\Model\*       : accès aux tables (ActiveRecord)
+│   ├── views/              # pages PHP (layout.php, home.php, errors/404.php)
+│   ├── cache/              # cache (non versionné)
+│   └── log/                # journaux (non versionnés)
+├── database/               # schema.sql, seed.sql, base SQLite (non versionnée)
+├── scripts/init_db.php     # création de la base
+├── .env.example            # variables d'environnement (secrets, déploiement)
+└── composer.json
 ```
