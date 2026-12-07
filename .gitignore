@@ -1,0 +1,9 @@
+/vendor/
+/.vscode/
+/.idea/
+/.env
+/database/*.sqlite
+/app/cache/*
+!/app/cache/.gitkeep
+/app/log/*
+!/app/log/.gitkeep

@@ -1,0 +1,35 @@
+{
+    "name": "itu/techstock",
+    "description": "TechStock : gestion d'une boutique de produits tech (FlightPHP + SQLite, vues PHP)",
+    "type": "project",
+    "require": {
+        "php": "^8.1",
+        "ext-json": "*",
+        "ext-pdo": "*",
+        "flightphp/active-record": "^0.7",
+        "flightphp/core": "^3.18",
+        "flightphp/session": "^0.3",
+        "level-2/dice": "^4.0",
+        "tracy/tracy": "^2.9"
+    },
+    "require-dev": {
+        "flightphp/tracy-extensions": "^0.1 || ^0.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "config": {
+        "process-timeout": 0,
+        "sort-packages": true
+    },
+    "scripts": {
+        "start": "@php -S localhost:8000 -t public",
+        "db:init": "@php scripts/init_db.php",
+        "post-create-project-cmd": [
+            "@php -r \"if (!file_exists('app/config/config.php')) { copy('app/config/config_sample.php', 'app/config/config.php'); }\"",
+            "@php -r \"if (!file_exists('.env') && file_exists('.env.example')) { copy('.env.example', '.env'); }\""
+        ]
+    }
+}
