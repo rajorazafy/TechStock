@@ -46,6 +46,9 @@ if (Debugger::$showBar === true && PHP_SAPI !== 'cli' && class_exists(TracyExten
 $db = null;
 if (DatabaseFactory::isEnabled($config)) {
     $db = DatabaseFactory::create($config);
+    if (strtolower((string) $config->get('database.driver')) === 'sqlite') {
+        $db->exec('PRAGMA foreign_keys = ON'); // SQLite ignore les clés étrangères sans cette ligne
+    }
     $app->map('db', function () use ($db) {
         return $db;
     });

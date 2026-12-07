@@ -12,5 +12,6 @@ Structure inspirée du squelette officiel [flightphp/skeleton](https://github.co
 
 ```bash
 composer install
+composer db:init        # crée database/techstock.sqlite (schema.sql + seed.sql)
 composer start          # http://localhost:8000
 ```
