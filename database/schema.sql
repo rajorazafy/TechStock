@@ -91,4 +91,77 @@ BEGIN
     WHERE NEW.status <> 'pending';
 
     SELECT RAISE(ABORT, 'client supprime')
+    WHERE EXISTS (SELECT 1 FROM customers WHERE id = NEW.customer_id AND deleted_at IS NOT NULL);
+END;
+
+CREATE TRIGGER IF NOT EXISTS customer_soft_delete BEFORE UPDATE OF deleted_at ON customers
+WHEN NEW.deleted_at IS NOT NULL
+ AND EXISTS (SELECT 1 FROM orders WHERE customer_id = OLD.id AND status = 'pending')
+BEGIN
+    SELECT RAISE(ABORT, 'client avec une commande en attente');
+END;
+
+CREATE TRIGGER IF NOT EXISTS line_check BEFORE INSERT ON order_lines
+BEGIN
+    SELECT RAISE(ABORT, 'commande fermee')
+    WHERE (SELECT status FROM orders WHERE id = NEW.order_id) <> 'pending';
+
+    SELECT RAISE(ABORT, 'produit supprime')
+    WHERE EXISTS (SELECT 1 FROM products WHERE id = NEW.product_id AND deleted_at IS NOT NULL);
+
+    SELECT RAISE(ABORT, 'prix different du prix du produit')
+    WHERE NEW.unit_price <> (SELECT price FROM products WHERE id = NEW.product_id);
+END;
+
+CREATE TRIGGER IF NOT EXISTS line_delete_check BEFORE DELETE ON order_lines
+WHEN (SELECT status FROM orders WHERE id = OLD.order_id) <> 'pending'
+BEGIN
+    SELECT RAISE(ABORT, 'commande fermee');
+END;
+
+CREATE TRIGGER IF NOT EXISTS line_no_update BEFORE UPDATE ON order_lines
+BEGIN
+    SELECT RAISE(ABORT, 'ligne non modifiable : supprimer puis ajouter');
+END;
+
+CREATE TRIGGER IF NOT EXISTS line_stock_back AFTER DELETE ON order_lines
+BEGIN
+    UPDATE products SET stock = stock + OLD.quantity WHERE id = OLD.product_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS line_stock_out AFTER INSERT ON order_lines
+BEGIN
+    UPDATE products SET stock = stock - NEW.quantity WHERE id = NEW.product_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS order_cancel_stock AFTER UPDATE OF status ON orders
+WHEN NEW.status = 'cancelled' AND OLD.status <> 'cancelled'
+BEGIN
+    UPDATE products
+    SET stock = stock + (
+        SELECT quantity FROM order_lines
+        WHERE order_id = NEW.id AND product_id = products.id
+    )
+    WHERE id IN (SELECT product_id FROM order_lines WHERE order_id = NEW.id);
+END;
+
+CREATE TRIGGER IF NOT EXISTS order_no_delete BEFORE DELETE ON orders
+BEGIN
+    SELECT RAISE(ABORT, 'commande non supprimable : annuler');
+END;
+
+CREATE TRIGGER IF NOT EXISTS order_status BEFORE UPDATE OF status ON orders
+BEGIN
+    SELECT RAISE(ABORT, 'commande annulee : statut definitif')
+    WHERE OLD.status = 'cancelled' AND NEW.status <> 'cancelled';
+
+    SELECT RAISE(ABORT, 'commande payee : retour impossible')
+    WHERE OLD.status = 'paid' AND NEW.status = 'pending';
+
+    SELECT RAISE(ABORT, 'commande vide : paiement impossible')
+    WHERE NEW.status = 'paid'
+      AND NOT EXISTS (SELECT 1 FROM order_lines WHERE order_id = OLD.id);
+END;
+
+COMMIT;
 
