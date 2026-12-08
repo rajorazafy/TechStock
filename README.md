@@ -21,6 +21,8 @@ Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `m
 
 Les formulaires sont disponibles sur `/register` et `/login`; la déconnexion utilise une requête POST. Les comptes créés par inscription ont le rôle `user` et restent inactifs (`is_active = 0`) jusqu'à activation.
 
+Le seed fournit également le compte admin de démonstration `admin@techstock.test` (`demo1234`) et quelques commandes `pending`, `paid` et `cancelled` pour alimenter les futurs indicateurs du back-office. Les données de commandes restent dans `orders` et `order_lines`; le chiffre d'affaires payé se calcule depuis les lignes des commandes `paid`.
+
 ## Structure
 
 ```

@@ -47,6 +47,10 @@ $accounts = [
     ['Employé', 'user@techstock.test', 'user'],
 ];
 foreach ($accounts as [$name, $email, $role]) {
+    if ($db->fetchRow('SELECT id FROM users WHERE email = ?', [$email]) !== null) {
+        continue;
+    }
+
     $db->insert('users', [
         'name' => $name,
         'email' => $email,
