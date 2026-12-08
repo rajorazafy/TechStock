@@ -8,7 +8,7 @@ use flight\Engine;
 use Tracy\Debugger;
 
 /**
- * Canonical middleware example — constructor injection + before().
+ * Canonical middleware example - constructor injection + before().
  */
 class SecurityHeadersMiddleware
 {

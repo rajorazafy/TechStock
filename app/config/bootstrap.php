@@ -1,18 +1,18 @@
 <?php
 
 /**
- * Application bootstrap — one robust layout only.
+ * Application bootstrap - one robust layout only.
  *
  * Flow:
  *   public/index.php
- *     → vendor/autoload
- *     → load .env → $_ENV
- *     → Flight::app()
- *     → config.php (literals) + Config::mergeEnv
- *     → apply flight.* / timezone / CSP nonce
- *     → services.php (Tracy, SimplePdo, Session, Dice)
- *     → routes.php
- *     → $app->start()
+ *     -> vendor/autoload
+ *     -> load .env -> $_ENV
+ *     -> Flight::app()
+ *     -> config.php (literals) + Config::mergeEnv
+ *     -> apply flight.* / timezone / CSP nonce
+ *     -> services.php (Tracy, SimplePdo, Session, Dice)
+ *     -> routes.php
+ *     -> $app->start()
  */
 
 $ds = DIRECTORY_SEPARATOR;
@@ -40,7 +40,7 @@ $app = Flight::app();
 // Layer 2: literal config.php (Runway config:set / config:get safe)
 $fileConfig = require $configPath;
 
-// Layer 3: merge — env wins for mapped keys when set
+// Layer 3: merge - env wins for mapped keys when set
 $merged = Config::mergeEnv($fileConfig, $_ENV);
 $config = new Config($merged);
 

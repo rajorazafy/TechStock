@@ -93,7 +93,7 @@ final class Config
 
     /**
      * Application base URL with a trailing slash so templates can
-     * safely join paths: {{ base_url }}posts → /myapp/posts
+     * safely join paths: {{ base_url }}posts -> /myapp/posts
      */
     public function baseUrl(): string
     {
