@@ -17,42 +17,17 @@ composer db:init          # crée database/techstock.sqlite (schema.sql + seed.s
 composer start            # http://localhost:8000
 ```
 
+Pour appliquer les ajouts idempotents de `database/schema.sql` à une base existante sans la supprimer, utiliser `composer db:schema`.
+
 `composer db:init` supprime la base existante avant de la recréer. Il faut le relancer après chaque changement de `schema.sql` qui modifie une table ou une contrainte. Pour appliquer seulement des ajouts (nouvelles tables, index, triggers) sans supprimer la base, utiliser `composer db:schema`.
 
 Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`.
 
-## Pages
+Les formulaires sont disponibles sur `/register` et `/login`; la déconnexion utilise une requête POST. Les comptes créés par inscription ont le rôle `user` et restent inactifs (`is_active = 0`) jusqu'à activation.
 
-| Adresse | Accès | Contenu |
-| ------- | ----- | ------- |
-| `/` | public | Accueil : liste des produits |
-| `/login` | public | Connexion, avec le lien « Créer un nouveau compte » |
-| `/register` | public | Inscription : le compte créé est actif tout de suite (rôle `user`) |
-| `/admin/login` | public | Connexion réservée aux administrateurs |
-| `/forgot-password` | public | Mot de passe oublié (lien affiché seulement en développement) |
-| `/customers` | connecté | Clients : liste paginée, détail, création, modification, suppression logique avec confirmation |
-| `/admin/dashboard` | manager, admin | Back-office |
-| `/admin/users` | admin | Activation, désactivation et rôle des comptes |
-| `/health` | public | Vérifie la connexion SQLite |
+La page `/` sépare l'accès visiteur (`/home`) de la connexion administrateur (`/admin/login`). Le dashboard `/admin/dashboard` est protégé pour les rôles `manager` et `admin`, et `/health` vérifie la connexion SQLite. Les formulaires POST sont protégés par CSRF; les connexions sont limitées après cinq échecs sur une fenêtre de quinze minutes. Les formulaires de connexion permettent d'afficher le mot de passe. La récupération via `/forgot-password` utilise un jeton à usage unique valable une heure; en l'absence de service e-mail, son lien n'est affiché qu'en environnement `development` avec le mode debug activé.
 
-La barre de navigation d'un visiteur contient : Accueil, Connexion, Admin. Les droits de chaque rôle sont définis dans `app/config/permissions.php`. Le modèle de données est décrit dans `docs/modele-donnees.md`.
-
-## Sécurité
-
-- Mots de passe hachés avec `password_hash`, identifiant de session régénéré à la connexion, déconnexion en POST.
-- Les formulaires POST sont protégés par un jeton CSRF. Les connexions sont limitées après cinq échecs sur quinze minutes.
-- Le rôle et l'état du compte sont revérifiés à chaque requête protégée.
-- Le lien de réinitialisation du mot de passe est à usage unique et valable une heure. Sans service e-mail, il n'est affiché qu'en environnement `development` avec le mode debug activé.
-
-## Données de démonstration
-
-Le seed fournit 5 catégories, 8 produits, 4 clients et 4 commandes : une `draft`, une `validated`, une `delivered` et une `cancelled`. Fanja Rabe n'a aucune commande : elle sert à tester la suppression d'un client. Rakoto Jean et Rasoa Marie ont une commande en cours, leur suppression est donc refusée.
-
-## Règles de travail
-
-- Une branche par fonctionnalité (`feature/nom`), fusionnée dans `main` après test.
-- `git pull --rebase origin main` avant de pousser.
-- Messages de commit courts qui disent ce qui change.
+Le seed fournit également le compte admin de démonstration `admin@techstock.test` (`demo1234`) et quelques commandes `pending`, `paid` et `cancelled` pour alimenter les futurs indicateurs du back-office. Les données de commandes restent dans `orders` et `order_lines`; le chiffre d'affaires payé se calcule depuis les lignes des commandes `paid`.
 
 ## Structure
 

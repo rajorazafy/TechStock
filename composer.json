@@ -27,6 +27,7 @@
     "scripts": {
         "start": "@php -S localhost:8000 -t public",
         "db:init": "@php scripts/init_db.php",
+        "db:schema": "@php scripts/apply_schema.php",
         "post-create-project-cmd": [
             "@php -r \"if (!file_exists('app/config/config.php')) { copy('app/config/config_sample.php', 'app/config/config.php'); }\"",
             "@php -r \"if (!file_exists('.env') && file_exists('.env.example')) { copy('.env.example', '.env'); }\""
