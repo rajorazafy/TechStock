@@ -74,6 +74,14 @@ main {
     margin-top: 0.75rem;
 }
 
+.auth-form .password-toggle {
+    justify-self: start;
+    margin-top: 0;
+    color: #155eef;
+    background: transparent;
+    padding: 0;
+}
+
 .form-error {
     color: #b42318;
 }
@@ -82,8 +90,28 @@ main {
     color: #067647;
 }
 
+.btn {
+    display: inline-block;
+    padding: 0.7rem 1rem;
+    color: #fff;
+    background: #155eef;
+    border-radius: 0.35rem;
+    text-decoration: none;
+}
+
+.btn-secondary {
+    color: #172033;
+    background: #e8edf5;
+}
+
 .logout-form {
     display: inline;
+}
+
+footer {
+    padding: 1rem;
+    color: #667085;
+    text-align: center;
 }
 
 .products-section {
@@ -142,4 +170,78 @@ main {
 
 .product-stock {
     font-weight: 600;
+}
+
+nav {
+    flex-wrap: wrap;
+}
+
+.breadcrumb {
+    font-size: 0.875rem;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 0.6rem;
+    text-align: left;
+    border-bottom: 1px solid #dfe4ec;
+}
+
+.inline-form {
+    display: inline-flex;
+    gap: 0.4rem;
+    margin-left: 0.5rem;
+}
+
+.inline-form button {
+    padding: 0.3rem 0.7rem;
+    color: #fff;
+    background: #155eef;
+    border: 0;
+    border-radius: 0.35rem;
+    cursor: pointer;
+}
+
+.auth-form button.danger {
+    background: #b42318;
+}
+
+.danger-link {
+    margin-left: 1rem;
+    color: #b42318;
+}
+
+.pagination {
+    justify-content: center;
+    margin-top: 1rem;
+}
+
+.flash {
+    padding: 0.75rem 1rem;
+    border: 1px solid;
+    border-radius: 0.35rem;
+}
+
+.flash-success {
+    color: #05603a;
+    background: #ecfdf3;
+}
+
+.flash-error {
+    color: #912018;
+    background: #fef3f2;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }

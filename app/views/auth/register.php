@@ -1,7 +1,7 @@
 <?php $e = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); ?>
 <section class="card auth-card">
     <h1>Créer un compte</h1>
-    <p>Les nouveaux comptes doivent être activés avant leur première connexion.</p>
+    <p>Votre compte sera utilisable tout de suite après sa création.</p>
 
     <?php if (isset($errors['form'])): ?>
         <p class="form-error" role="alert"><?= $e($errors['form']) ?></p>
@@ -24,13 +24,6 @@
             <p class="form-error" role="alert"><?= $e($errors['email']) ?></p>
         <?php endif; ?>
 
-        <label for="phone">Téléphone</label>
-        <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="32" required
-            value="<?= $e($values['phone'] ?? '') ?>">
-        <?php if (isset($errors['phone'])): ?>
-            <p class="form-error" role="alert"><?= $e($errors['phone']) ?></p>
-        <?php endif; ?>
-
         <label for="password">Mot de passe</label>
         <input id="password" name="password" type="password" autocomplete="new-password"
             minlength="8" maxlength="4096" required>
@@ -47,4 +40,5 @@
 
         <button type="submit">Créer mon compte</button>
     </form>
+    <p>Vous avez déjà un compte ? <a href="<?= $e($base_url) ?>login">Se connecter</a></p>
 </section>
