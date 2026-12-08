@@ -61,6 +61,8 @@ if (DatabaseFactory::isEnabled($config)) {
 $app->view()->set('base_url', $config->baseUrl());
 $app->view()->set('csp_nonce', $nonce);
 $app->view()->set('app_name', 'TechStock');
+$permissions = require __DIR__ . $ds . 'permissions.php';
+$app->view()->set('permissions', $permissions);
 
 // Page 404 : adresse inexistante
 $app->map('notFound', function () use ($app) {

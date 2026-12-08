@@ -1,7 +1,6 @@
 <?php $e = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); ?>
 <section class="card auth-card">
     <h1>Créer un compte</h1>
-    <p>Votre compte sera utilisable tout de suite après sa création.</p>
 
     <?php if (isset($errors['form'])): ?>
         <p class="form-error" role="alert"><?= $e($errors['form']) ?></p>
