@@ -9,7 +9,7 @@ use flight\database\SimplePdo;
 use flight\Engine;
 
 /**
- * Page d'accueil : vérifie que la route, la vue et la base répondent.
+ * Page d'accueil avec les produits actifs.
  */
 class HomeController
 {
@@ -36,10 +36,20 @@ class HomeController
     {
         $dbOk = true;
         $customers = 0;
+        $products = [];
 
         try {
             $row = $this->db->fetchRow('SELECT COUNT(*) AS total FROM customers WHERE deleted_at IS NULL');
             $customers = (int) ($row['total'] ?? 0);
+            $products = $this->db->fetchAll(
+                'SELECT p.reference, p.brand, p.name, p.price, p.stock,
+                        p.warranty_months, p.image_url, c.name AS category
+                 FROM products p
+                 JOIN categories c ON c.id = p.category_id
+                 WHERE p.deleted_at IS NULL
+                 ORDER BY p.id DESC
+                 LIMIT 8'
+            );
         } catch (\Throwable $e) {
             $dbOk = false; // base absente : lancer composer db:init
         }
@@ -47,6 +57,7 @@ class HomeController
         $this->app->render('home', [
             'dbOk' => $dbOk,
             'customers' => $customers,
+            'products' => $products,
             'env' => $this->config->env(),
             'debug' => $this->config->isDebug(),
         ], 'body');

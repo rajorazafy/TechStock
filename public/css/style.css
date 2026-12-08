@@ -85,3 +85,61 @@ main {
 .logout-form {
     display: inline;
 }
+
+.products-section {
+    margin-top: 2rem;
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+}
+
+.product-card {
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #dfe4ec;
+    border-radius: 0.75rem;
+}
+
+.product-image {
+    display: grid;
+    height: 180px;
+    place-items: center;
+    color: #667085;
+    background: #eef2f8;
+}
+
+.product-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.product-content {
+    padding: 1rem;
+}
+
+.product-content h3,
+.product-content p {
+    margin: 0.25rem 0;
+}
+
+.product-category,
+.product-reference,
+.product-warranty {
+    color: #667085;
+    font-size: 0.875rem;
+}
+
+.product-price {
+    margin-top: 0.75rem !important;
+    color: #172033;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.product-stock {
+    font-weight: 600;
+}

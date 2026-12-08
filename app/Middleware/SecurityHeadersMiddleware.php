@@ -39,7 +39,7 @@ class SecurityHeadersMiddleware
         $csp = "default-src 'self'; "
             . "script-src 'self' 'nonce-{$nonce}' 'strict-dynamic'; "
             . "style-src {$styleSrc}; "
-            . "img-src 'self' data:;";
+            . "img-src 'self' data: https:;";
 
         $response = $this->app->response();
         $response->header('X-Frame-Options', 'SAMEORIGIN');
