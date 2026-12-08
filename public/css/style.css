@@ -74,6 +74,14 @@ main {
     margin-top: 0.75rem;
 }
 
+.auth-form .password-toggle {
+    justify-self: start;
+    margin-top: 0;
+    color: #155eef;
+    background: transparent;
+    padding: 0;
+}
+
 .form-error {
     color: #b42318;
 }

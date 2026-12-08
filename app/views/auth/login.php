@@ -19,6 +19,12 @@
         <label for="password">Mot de passe</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required>
 
+        <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false"
+            data-password-toggle>
+            Afficher le mot de passe
+        </button>
         <button type="submit">Se connecter</button>
     </form>
+    <p><a href="<?= $e($base_url) ?>forgot-password">Mot de passe oublié ?</a></p>
 </section>
+<script src="<?= $e($base_url) ?>js/password-visibility.js" defer nonce="<?= $e($csp_nonce) ?>"></script>

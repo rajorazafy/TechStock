@@ -9,6 +9,7 @@ use App\Utils\LoginRateLimiter;
 use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
+use flight\util\Collection;
 use PDOException;
 use RuntimeException;
 
@@ -161,6 +162,161 @@ class AuthController
         ]);
     }
 
+    public function showForgotPassword(): void
+    {
+        $this->render('auth/forgot_password', 'Mot de passe oublié', [
+            'notice' => null,
+            'email' => '',
+            'reset_url' => null,
+        ]);
+    }
+
+    public function requestPasswordReset(): void
+    {
+        $email = strtolower(trim($this->postValue('email')));
+        $resetUrl = null;
+        $developmentOnly = $this->canExposeResetLink();
+
+        if ($developmentOnly && filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
+            $user = $this->db->fetchRow('SELECT id FROM users WHERE email = ?', [$email]);
+            if ($user !== null) {
+                $token = bin2hex(random_bytes(32));
+                $this->db->beginTransaction();
+
+                try {
+                    $this->db->runQuery(
+                        'UPDATE password_resets
+                         SET used_at = CURRENT_TIMESTAMP
+                         WHERE user_id = ? AND used_at IS NULL',
+                        [(int) $user['id']]
+                    );
+                    $this->db->runQuery(
+                        'INSERT INTO password_resets (user_id, token_hash, expires_at)
+                         VALUES (?, ?, ?)',
+                        [
+                            (int) $user['id'],
+                            hash('sha256', $token),
+                            gmdate('Y-m-d H:i:s', time() + 3600),
+                        ]
+                    );
+                    $this->db->commit();
+                } catch (PDOException $exception) {
+                    if ($this->db->inTransaction()) {
+                        $this->db->rollBack();
+                    }
+                    throw $exception;
+                }
+
+                $resetUrl = $this->config->baseUrl()
+                    . 'reset-password?token=' . rawurlencode($token);
+            }
+        }
+
+        $this->setSensitiveResponseHeaders();
+        $this->render('auth/forgot_password', 'Mot de passe oublié', [
+            'notice' => $developmentOnly
+                ? 'Aucun e-mail n’est envoyé. En développement, un lien apparaît ci-dessous si le compte existe.'
+                : 'La récupération par e-mail n’est pas configurée pour cet environnement.',
+            'email' => '',
+            'reset_url' => $resetUrl,
+        ]);
+    }
+
+    public function showResetPassword(): void
+    {
+        $token = $this->queryValue('token');
+        $isValid = $this->findValidReset($token) !== null;
+        $this->setSensitiveResponseHeaders();
+        if (!$isValid) {
+            $this->app->response()->status(400);
+        }
+
+        $this->render('auth/reset_password', 'Réinitialiser le mot de passe', [
+            'token' => $isValid ? $token : '',
+            'valid' => $isValid,
+            'errors' => [],
+        ]);
+    }
+
+    public function resetPassword(): void
+    {
+        $token = $this->postValue('token');
+        $reset = $this->findValidReset($token);
+        if ($reset === null) {
+            $this->renderInvalidResetLink();
+            return;
+        }
+
+        $password = $this->postValue('password');
+        $passwordConfirmation = $this->postValue('password_confirmation');
+        $errors = [];
+        if (strlen($password) < 8 || strlen($password) > 4096) {
+            $errors['password'] = 'Le mot de passe doit contenir au moins 8 caractères.';
+        }
+        if ($password !== $passwordConfirmation) {
+            $errors['password_confirmation'] = 'Les mots de passe ne correspondent pas.';
+        }
+
+        if ($errors !== []) {
+            $this->setSensitiveResponseHeaders();
+            $this->render('auth/reset_password', 'Réinitialiser le mot de passe', [
+                'token' => $token,
+                'valid' => true,
+                'errors' => $errors,
+            ]);
+            return;
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        if ($passwordHash === false) {
+            throw new RuntimeException('Le hachage du mot de passe a échoué.');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $reset = $this->findValidReset($token);
+            if ($reset === null) {
+                $this->db->rollBack();
+                $this->renderInvalidResetLink();
+                return;
+            }
+
+            $statement = $this->db->runQuery(
+                'UPDATE password_resets
+                 SET used_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP',
+                [(int) $reset['id']]
+            );
+            if ($statement->rowCount() !== 1) {
+                $this->db->rollBack();
+                $this->renderInvalidResetLink();
+                return;
+            }
+
+            $this->db->runQuery(
+                'UPDATE users
+                 SET password_hash = ?, token_version = token_version + 1
+                 WHERE id = ?',
+                [$passwordHash, (int) $reset['user_id']]
+            );
+            $this->db->runQuery(
+                'UPDATE password_resets
+                 SET used_at = CURRENT_TIMESTAMP
+                 WHERE user_id = ? AND used_at IS NULL',
+                [(int) $reset['user_id']]
+            );
+            $this->db->commit();
+        } catch (PDOException $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+
+        $this->session->set('auth_notice', 'Votre mot de passe a été modifié. Vous pouvez vous connecter.');
+        $this->redirect('login');
+    }
+
     public function showAdminLogin(): void
     {
         $this->render('auth/admin_login', 'Connexion administrateur', [
@@ -273,6 +429,48 @@ class AuthController
     {
         $value = $_POST[$key] ?? '';
         return is_string($value) ? $value : '';
+    }
+
+    private function queryValue(string $key): string
+    {
+        $value = $_GET[$key] ?? '';
+        return is_string($value) ? $value : '';
+    }
+
+    private function findValidReset(string $token): ?Collection
+    {
+        if (!preg_match('/\A[a-f0-9]{64}\z/D', $token)) {
+            return null;
+        }
+
+        return $this->db->fetchRow(
+            'SELECT id, user_id
+             FROM password_resets
+             WHERE token_hash = ? AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP',
+            [hash('sha256', $token)]
+        );
+    }
+
+    private function canExposeResetLink(): bool
+    {
+        return $this->config->env() === 'development' && $this->config->isDebug();
+    }
+
+    private function setSensitiveResponseHeaders(): void
+    {
+        $this->app->response()->header('Cache-Control', 'no-store');
+        $this->app->response()->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private function renderInvalidResetLink(): void
+    {
+        $this->setSensitiveResponseHeaders();
+        $this->app->response()->status(400);
+        $this->render('auth/reset_password', 'Réinitialiser le mot de passe', [
+            'token' => '',
+            'valid' => false,
+            'errors' => [],
+        ]);
     }
 
     private function renderRateLimitResponse(

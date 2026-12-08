@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS ix_orders_customer ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS ix_orders_created ON orders(created_at);
 CREATE INDEX IF NOT EXISTS ix_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS ix_password_resets_user
+    ON password_resets(user_id, used_at);
 CREATE INDEX IF NOT EXISTS ix_auth_login_attempts_window
     ON auth_login_attempts(window_started_at);
 CREATE INDEX IF NOT EXISTS ix_products_category ON products(category_id);
