@@ -87,15 +87,19 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS ix_orders_customer ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS ix_orders_created ON orders(created_at);
 CREATE INDEX IF NOT EXISTS ix_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS ix_orders_user_created ON orders(user_id, created_at);
 CREATE INDEX IF NOT EXISTS ix_password_resets_user
     ON password_resets(user_id, used_at);
 CREATE INDEX IF NOT EXISTS ix_auth_login_attempts_window
     ON auth_login_attempts(window_started_at);
 CREATE INDEX IF NOT EXISTS ix_products_category ON products(category_id);
 CREATE INDEX IF NOT EXISTS ix_products_name ON products(name);
+CREATE INDEX IF NOT EXISTS ix_products_name_nocase ON products(name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS ix_products_reference_nocase ON products(reference COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS ix_products_stock_active
     ON products(stock) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS ix_order_lines_order ON order_lines(order_id);
+CREATE INDEX IF NOT EXISTS ix_customers_name_nocase ON customers(name COLLATE NOCASE);
 
 -- Triggers : regles entre plusieurs tables.
 -- Cycle d'une commande : draft -> validated -> delivered ; annulation possible depuis draft ou validated.
