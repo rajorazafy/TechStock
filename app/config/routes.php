@@ -13,6 +13,8 @@ use App\Controller\HomeController;
 use App\Controller\AuthController;
 use App\Controller\AdminDashboardController;
 use App\Controller\CustomerController;
+use App\Controller\ProductController;
+use App\Controller\OrderController;
 use App\Controller\UserController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
@@ -40,20 +42,15 @@ $router->group('', function (Router $router) {
     $router->post('/logout', [AuthController::class, 'logout']);
 }, [SecurityHeadersMiddleware::class, AuthMiddleware::class, CsrfMiddleware::class]);
 
-$router->group('', function (Router $router) {
-    $router->get('/admin/dashboard', [AdminDashboardController::class, 'index']);
-}, [
-    SecurityHeadersMiddleware::class,
-    AuthMiddleware::class,
-    new RoleMiddleware($app, $session, ['manager', 'admin']),
-    CsrfMiddleware::class,
-]);
-
 // Pages protégées par un droit défini dans permissions.php
 $permissions = require __DIR__ . '/permissions.php';
 
 // Ordre : en-têtes, connexion, rôle, puis jeton CSRF
 $allow = static function (string $permission) use ($app, $session, $permissions): array {
+    if (!isset($permissions[$permission])) {
+        throw new RuntimeException("Permission inconnue : {$permission}");
+    }
+
     return [
         SecurityHeadersMiddleware::class,
         AuthMiddleware::class,
@@ -63,13 +60,17 @@ $allow = static function (string $permission) use ($app, $session, $permissions)
 };
 
 $router->group('', function (Router $router) {
-    $router->get('/customers', [CustomerController::class, 'index']);
-}, $allow('customers.view'));
+    $router->get('/admin/dashboard', [AdminDashboardController::class, 'index']);
+}, $allow('dashboard.view'));
 
 $router->group('', function (Router $router) {
     $router->get('/customers/create', [CustomerController::class, 'create']);
     $router->post('/customers', [CustomerController::class, 'store']);
 }, $allow('customers.create'));
+
+$router->group('', function (Router $router) {
+    $router->get('/customers', [CustomerController::class, 'index']);
+}, $allow('customers.view'));
 
 $router->group('', function (Router $router) {
     $router->get('/customers/@id:[0-9]+', [CustomerController::class, 'show']);
@@ -93,3 +94,25 @@ $router->group('', function (Router $router) {
 $router->group('', function (Router $router) {
     $router->post('/admin/users/@id:[0-9]+/role', [UserController::class, 'setRole']);
 }, $allow('accounts.role'));
+
+$router->group('', function (Router $router) {
+    $router->get('/products/create', [ProductController::class, 'create']);
+    $router->post('/products', [ProductController::class, 'store']);
+    $router->get('/products/@id:[0-9]+/edit', [ProductController::class, 'edit']);
+    $router->post('/products/@id:[0-9]+', [ProductController::class, 'update']);
+}, $allow('products.manage'));
+
+$router->group('', function (Router $router) {
+    $router->get('/products', [ProductController::class, 'index']);
+    $router->get('/products/@id:[0-9]+', [ProductController::class, 'show']);
+}, $allow('products.view'));
+
+$router->group('', function (Router $router) {
+    $router->get('/orders', [OrderController::class, 'index']);
+    $router->get('/orders/create', [OrderController::class, 'create']);
+    $router->post('/orders', [OrderController::class, 'store']);
+    $router->get('/orders/@id:[0-9]+', [OrderController::class, 'show']);
+    $router->get('/orders/@id:[0-9]+/edit', [OrderController::class, 'edit']);
+    $router->post('/orders/@id:[0-9]+', [OrderController::class, 'update']);
+    $router->post('/orders/@id:[0-9]+/status', [OrderController::class, 'changeStatus']);
+}, $allow('orders.access'));

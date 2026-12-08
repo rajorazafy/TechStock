@@ -13,4 +13,8 @@ return [
     'customers.delete' => ['admin'],
     'accounts.manage'  => ['admin'], // liste, activation, désactivation
     'accounts.role'    => ['admin'], // changement de rôle
+    'dashboard.view'   => ['manager', 'admin'],
+    'products.view'    => ['user', 'manager', 'admin'],
+    'products.manage'  => ['manager', 'admin'],
+    'orders.access'    => ['user', 'manager', 'admin'],
 ];

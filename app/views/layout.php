@@ -20,10 +20,16 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
                 <?php if (in_array($auth_role, $permissions['customers.view'], true)): ?>
                     <a href="<?= $e($base_url) ?>customers">Clients</a>
                 <?php endif; ?>
+                <?php if (in_array($auth_role, $permissions['products.view'], true)): ?>
+                    <a href="<?= $e($base_url) ?>products">Produits</a>
+                <?php endif; ?>
+                <?php if (in_array($auth_role, $permissions['orders.access'], true)): ?>
+                    <a href="<?= $e($base_url) ?>orders">Commandes</a>
+                <?php endif; ?>
                 <?php if (in_array($auth_role, $permissions['accounts.manage'], true)): ?>
                     <a href="<?= $e($base_url) ?>admin/users">Comptes</a>
                 <?php endif; ?>
-                <?php if (in_array($auth_role ?? '', ['manager', 'admin'], true)): ?>
+                <?php if (in_array($auth_role ?? '', $permissions['dashboard.view'], true)): ?>
                     <a href="<?= $e($base_url) ?>admin/dashboard">Back-office</a>
                 <?php endif; ?>
                 <form method="post" action="<?= $e($base_url) ?>logout" class="logout-form">
