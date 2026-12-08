@@ -15,6 +15,16 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         <a class="brand" href="<?= $e($base_url) ?>"><?= $e($app_name) ?></a>
         <nav>
             <a href="<?= $e($base_url) ?>">Accueil</a>
+            <?php if (!empty($auth_user_id)): ?>
+                <span>Rôle : <?= $e($auth_role ?? '') ?></span>
+                <form method="post" action="<?= $e($base_url) ?>logout" class="logout-form">
+                    <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
+                    <button type="submit">Déconnexion</button>
+                </form>
+            <?php else: ?>
+                <a href="<?= $e($base_url) ?>login">Connexion</a>
+                <a href="<?= $e($base_url) ?>register">Inscription</a>
+            <?php endif; ?>
         </nav>
     </header>
     <main>

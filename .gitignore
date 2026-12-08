@@ -6,3 +6,4 @@
 !/app/cache/.gitkeep
 /app/log/*
 !/app/log/.gitkeep
+PLAN_IMPLEMENTATION.md
