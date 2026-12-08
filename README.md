@@ -17,9 +17,13 @@ composer db:init        # crée database/techstock.sqlite (schema.sql + seed.sql
 composer start          # http://localhost:8000
 ```
 
+Pour appliquer les ajouts idempotents de `database/schema.sql` à une base existante sans la supprimer, utiliser `composer db:schema`.
+
 Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`.
 
 Les formulaires sont disponibles sur `/register` et `/login`; la déconnexion utilise une requête POST. Les comptes créés par inscription ont le rôle `user` et restent inactifs (`is_active = 0`) jusqu'à activation.
+
+La page `/` sépare l'accès visiteur (`/home`) de la connexion administrateur (`/admin/login`). Le dashboard `/admin/dashboard` est protégé pour les rôles `manager` et `admin`, et `/health` vérifie la connexion SQLite. Les formulaires POST sont protégés par CSRF; les connexions sont limitées après cinq échecs sur une fenêtre de quinze minutes.
 
 Le seed fournit également le compte admin de démonstration `admin@techstock.test` (`demo1234`) et quelques commandes `pending`, `paid` et `cancelled` pour alimenter les futurs indicateurs du back-office. Les données de commandes restent dans `orders` et `order_lines`; le chiffre d'affaires payé se calcule depuis les lignes des commandes `paid`.
 

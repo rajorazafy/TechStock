@@ -13,6 +13,13 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS auth_login_attempts (
+    identifier_hash   TEXT PRIMARY KEY,
+    failed_attempts   INTEGER NOT NULL CHECK (failed_attempts > 0),
+    window_started_at INTEGER NOT NULL,
+    locked_until      INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS customers (
     id         INTEGER PRIMARY KEY,
     user_id    INTEGER UNIQUE REFERENCES users(id) ON DELETE RESTRICT,
@@ -80,6 +87,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS ix_orders_customer ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS ix_orders_created ON orders(created_at);
 CREATE INDEX IF NOT EXISTS ix_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS ix_auth_login_attempts_window
+    ON auth_login_attempts(window_started_at);
 CREATE INDEX IF NOT EXISTS ix_products_category ON products(category_id);
 CREATE INDEX IF NOT EXISTS ix_products_name ON products(name);
 CREATE INDEX IF NOT EXISTS ix_products_stock_active

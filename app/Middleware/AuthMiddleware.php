@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Middleware;
+
+use App\Utils\Config;
+use flight\database\SimplePdo;
+use flight\Engine;
+use flight\Session;
+
+class AuthMiddleware
+{
+    /** @var Engine<object> */
+    private $app;
+
+    /** @var Config */
+    private $config;
+
+    /** @var SimplePdo */
+    private $db;
+
+    /** @var Session */
+    private $session;
+
+    /**
+     * @param Engine<object> $app
+     */
+    public function __construct(Engine $app, Config $config, SimplePdo $db, Session $session)
+    {
+        $this->app = $app;
+        $this->config = $config;
+        $this->db = $db;
+        $this->session = $session;
+    }
+
+    /**
+     * @param array<string,mixed> $params
+     */
+    public function before(array $params): bool
+    {
+        $userId = filter_var($this->session->get('user_id'), FILTER_VALIDATE_INT);
+        $sessionRole = $this->session->get('role');
+        $sessionVersion = filter_var($this->session->get('token_version'), FILTER_VALIDATE_INT);
+
+        if ($userId === false || $userId < 1 || !is_string($sessionRole) || $sessionVersion === false) {
+            return $this->rejectSession();
+        }
+
+        $user = $this->db->fetchRow(
+            'SELECT role, is_active, token_version FROM users WHERE id = ?',
+            [$userId]
+        );
+
+        if (
+            $user === null
+            || (int) $user['is_active'] !== 1
+            || !hash_equals((string) $user['role'], $sessionRole)
+            || (int) $user['token_version'] !== $sessionVersion
+        ) {
+            return $this->rejectSession();
+        }
+
+        return true;
+    }
+
+    private function rejectSession(): bool
+    {
+        $this->session->clear();
+        $this->session->regenerate(true);
+        $this->session->set('csrf_token', bin2hex(random_bytes(32)));
+        $this->app->redirect($this->config->baseUrl() . 'login');
+
+        return false;
+    }
+}

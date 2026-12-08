@@ -82,8 +82,42 @@ main {
     color: #067647;
 }
 
+.landing-card {
+    max-width: 48rem;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.landing-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.landing-button {
+    display: inline-block;
+    padding: 0.7rem 1rem;
+    color: #fff;
+    background: #155eef;
+    border-radius: 0.35rem;
+    text-decoration: none;
+}
+
+.landing-button-secondary {
+    color: #172033;
+    background: #e8edf5;
+}
+
 .logout-form {
     display: inline;
+}
+
+footer {
+    padding: 1rem;
+    color: #667085;
+    text-align: center;
 }
 
 .products-section {

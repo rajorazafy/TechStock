@@ -17,6 +17,9 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
             <a href="<?= $e($base_url) ?>">Accueil</a>
             <?php if (!empty($auth_user_id)): ?>
                 <span>Rôle : <?= $e($auth_role ?? '') ?></span>
+                <?php if (in_array($auth_role ?? '', ['manager', 'admin'], true)): ?>
+                    <a href="<?= $e($base_url) ?>admin/dashboard">Back-office</a>
+                <?php endif; ?>
                 <form method="post" action="<?= $e($base_url) ?>logout" class="logout-form">
                     <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
                     <button type="submit">Déconnexion</button>
@@ -30,5 +33,8 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     <main>
         <?= $body ?>
     </main>
+    <footer>
+        <p>&copy; <?= date('Y') ?> <?= $e($app_name) ?></p>
+    </footer>
 </body>
 </html>

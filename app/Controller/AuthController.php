@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Utils\Config;
+use App\Utils\LoginRateLimiter;
 use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
@@ -25,15 +26,24 @@ class AuthController
     /** @var Session */
     private $session;
 
+    /** @var LoginRateLimiter */
+    private $loginRateLimiter;
+
     /**
      * @param Engine<object> $app
      */
-    public function __construct(Engine $app, Config $config, SimplePdo $db, Session $session)
-    {
+    public function __construct(
+        Engine $app,
+        Config $config,
+        SimplePdo $db,
+        Session $session,
+        LoginRateLimiter $loginRateLimiter
+    ) {
         $this->app = $app;
         $this->config = $config;
         $this->db = $db;
         $this->session = $session;
+        $this->loginRateLimiter = $loginRateLimiter;
     }
 
     public function showRegister(): void
@@ -46,15 +56,6 @@ class AuthController
 
     public function register(): void
     {
-        if (!$this->hasValidCsrfToken()) {
-            $this->app->response()->status(403);
-            $this->render('auth/register', 'Inscription', [
-                'errors' => ['form' => 'Formulaire expiré ou invalide. Rechargez la page.'],
-                'values' => ['name' => '', 'email' => '', 'phone' => ''],
-            ]);
-            return;
-        }
-
         $name = trim($this->postValue('name'));
         $email = strtolower(trim($this->postValue('email')));
         $phone = trim($this->postValue('phone'));
@@ -160,49 +161,73 @@ class AuthController
         ]);
     }
 
+    public function showAdminLogin(): void
+    {
+        $this->render('auth/admin_login', 'Connexion administrateur', [
+            'error' => null,
+            'email' => '',
+        ]);
+    }
+
     public function login(): void
     {
-        if (!$this->hasValidCsrfToken()) {
-            $this->app->response()->status(403);
-            $this->render('auth/login', 'Connexion', [
-                'error' => 'Formulaire expiré ou invalide. Rechargez la page.',
-                'notice' => null,
-                'email' => '',
-            ]);
-            return;
-        }
+        $this->attemptLogin(false);
+    }
 
+    public function adminLogin(): void
+    {
+        $this->attemptLogin(true);
+    }
+
+    private function attemptLogin(bool $adminOnly): void
+    {
         $email = strtolower(trim($this->postValue('email')));
         $password = $this->postValue('password');
+        $ipAddress = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        $view = $adminOnly ? 'auth/admin_login' : 'auth/login';
+        $title = $adminOnly ? 'Connexion administrateur' : 'Connexion';
+        $noticeValue = $adminOnly ? null : $this->session->get('auth_notice');
+        $notice = is_string($noticeValue) ? $noticeValue : null;
+        if (!$adminOnly) {
+            $this->session->delete('auth_notice');
+        }
 
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || $password === '') {
-            $this->render('auth/login', 'Connexion', [
-                'error' => 'Adresse e-mail ou mot de passe invalide, ou compte inactif.',
-                'notice' => null,
-                'email' => $email,
-            ]);
+        $retryAfter = $this->loginRateLimiter->retryAfter($email, $ipAddress);
+        if ($retryAfter > 0) {
+            $this->renderRateLimitResponse($view, $title, $email, $retryAfter, $notice);
             return;
         }
 
-        $user = $this->db->fetchRow(
-            'SELECT id, password_hash, role, is_active, token_version
-             FROM users WHERE email = ?',
-            [$email]
-        );
+        $user = null;
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false && $password !== '') {
+            $user = $this->db->fetchRow(
+                'SELECT id, password_hash, role, is_active, token_version
+                 FROM users WHERE email = ?',
+                [$email]
+            );
+        }
 
         if (
             $user === null
             || !password_verify($password, (string) $user['password_hash'])
             || (int) $user['is_active'] !== 1
+            || ($adminOnly && (string) $user['role'] !== 'admin')
         ) {
-            $this->render('auth/login', 'Connexion', [
-                'error' => 'Adresse e-mail ou mot de passe invalide, ou compte inactif.',
-                'notice' => null,
+            $retryAfter = $this->loginRateLimiter->recordFailure($email, $ipAddress);
+            if ($retryAfter > 0) {
+                $this->renderRateLimitResponse($view, $title, $email, $retryAfter, null);
+                return;
+            }
+
+            $this->render($view, $title, [
+                'error' => 'Identifiants invalides ou compte inactif.',
+                'notice' => $notice,
                 'email' => $email,
             ]);
             return;
         }
 
+        $this->loginRateLimiter->clear($email, $ipAddress);
         $role = (string) $user['role'];
         $this->session->regenerate(true);
         $this->session->set('user_id', (int) $user['id']);
@@ -216,16 +241,6 @@ class AuthController
 
     public function logout(): void
     {
-        if (!$this->hasValidCsrfToken()) {
-            $this->app->response()->status(403);
-            $this->render('auth/login', 'Connexion', [
-                'error' => 'Formulaire expiré ou invalide. Rechargez la page.',
-                'notice' => null,
-                'email' => '',
-            ]);
-            return;
-        }
-
         $sessionId = $this->session->id();
         $this->session->clear();
         if ($sessionId !== null) {
@@ -260,12 +275,20 @@ class AuthController
         return is_string($value) ? $value : '';
     }
 
-    private function hasValidCsrfToken(): bool
-    {
-        $expected = $this->session->get('csrf_token');
-        $submitted = $this->postValue('csrf_token');
-
-        return is_string($expected) && $expected !== '' && hash_equals($expected, $submitted);
+    private function renderRateLimitResponse(
+        string $view,
+        string $title,
+        string $email,
+        int $retryAfter,
+        ?string $notice
+    ): void {
+        $this->app->response()->status(429);
+        $this->app->response()->header('Retry-After', (string) $retryAfter);
+        $this->render($view, $title, [
+            'error' => 'Trop de tentatives. Veuillez réessayer plus tard.',
+            'notice' => $notice,
+            'email' => $email,
+        ]);
     }
 
     private function duplicateField(PDOException $exception): ?string

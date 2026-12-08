@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Utils\Config;
 use flight\database\SimplePdo;
 use flight\Engine;
+use PDOException;
 
 /**
  * Page d'accueil avec les produits actifs.
@@ -63,5 +64,27 @@ class HomeController
         ], 'body');
 
         $this->app->render('layout', ['title' => 'Accueil']);
+    }
+
+    public function landing(): void
+    {
+        $this->app->render('landing', [], 'body');
+        $this->app->render('layout', ['title' => 'Bienvenue']);
+    }
+
+    public function health(): void
+    {
+        try {
+            $this->db->fetchRow('SELECT 1 AS healthy');
+        } catch (PDOException $exception) {
+            $this->app->response()->status(503);
+            $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
+            $this->app->response()->write('{"status":"unavailable"}');
+            return;
+        }
+
+        $this->app->response()->status(200);
+        $this->app->response()->header('Content-Type', 'application/json; charset=utf-8');
+        $this->app->response()->write('{"status":"ok"}');
     }
 }
