@@ -74,6 +74,14 @@ main {
     margin-top: 0.75rem;
 }
 
+.auth-form .password-toggle {
+    justify-self: start;
+    margin-top: 0;
+    color: #155eef;
+    background: transparent;
+    padding: 0;
+}
+
 .form-error {
     color: #b42318;
 }
@@ -82,8 +90,28 @@ main {
     color: #067647;
 }
 
+.btn {
+    display: inline-block;
+    padding: 0.7rem 1rem;
+    color: #fff;
+    background: #155eef;
+    border-radius: 0.35rem;
+    text-decoration: none;
+}
+
+.btn-secondary {
+    color: #172033;
+    background: #e8edf5;
+}
+
 .logout-form {
     display: inline;
+}
+
+footer {
+    padding: 1rem;
+    color: #667085;
+    text-align: center;
 }
 
 .products-section {
