@@ -1,6 +1,7 @@
 <?php $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); ?>
 <section class="products-section">
-    <h2>Produits</h2>
+    <h2>À découvrir</h2>
+    <p><a class="btn" href="<?= $e($base_url) ?>home">Voir le catalogue complet</a></p>
     <?php if (!$dbOk): ?>
         <p class="muted">Les produits ne sont pas disponibles pour le moment.</p>
     <?php elseif ($products === []): ?>
@@ -13,19 +14,20 @@
                 $imageScheme = parse_url($imageUrl, PHP_URL_SCHEME);
                 $hasImage = $imageUrl !== ''
                     && filter_var($imageUrl, FILTER_VALIDATE_URL) !== false
-                    && strtolower((string) $imageScheme) === 'https';
+                    && in_array(strtolower((string) $imageScheme), ['http', 'https'], true);
                 ?>
                 <article class="product-card">
                     <div class="product-image">
-                        <?php if ($hasImage): ?>
-                            <img src="<?= $e($imageUrl) ?>" alt="<?= $e($product['name']) ?>" loading="lazy">
-                        <?php else: ?>
-                            <span>Image indisponible</span>
-                        <?php endif; ?>
+                        <a href="<?= $e($base_url) ?>products/<?= (int) $product['id'] ?>">
+                            <img src="<?= $e($hasImage ? $imageUrl : $base_url . 'images/product-placeholder.svg') ?>"
+                                data-fallback="<?= $e($base_url) ?>images/product-placeholder.svg"
+                                alt="<?= $e($product['name']) ?>" loading="lazy">
+                        </a>
                     </div>
                     <div class="product-content">
                         <p class="product-category"><?= $e($product['category']) ?></p>
-                        <h3><?= $e($product['name']) ?></h3>
+                        <h3><a href="<?= $e($base_url) ?>products/<?= (int) $product['id'] ?>">
+                            <?= $e($product['name']) ?></a></h3>
                         <?php if (!empty($product['brand'])): ?>
                             <p><?= $e($product['brand']) ?></p>
                         <?php endif; ?>

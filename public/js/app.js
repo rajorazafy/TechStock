@@ -26,6 +26,15 @@ document.querySelectorAll('form[data-debounce-search] [data-search-input]').forE
     });
 });
 
+document.addEventListener('error', function (event) {
+    var image = event.target;
+    if (image instanceof HTMLImageElement && image.dataset.fallback) {
+        var fallback = image.dataset.fallback;
+        image.removeAttribute('data-fallback');
+        image.src = fallback;
+    }
+}, true);
+
 document.addEventListener('click', function (event) {
     var addButton = event.target.closest('[data-add-order-line]');
     if (addButton) {

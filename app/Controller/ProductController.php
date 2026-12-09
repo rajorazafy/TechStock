@@ -4,22 +4,16 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Category;
+use App\Model\Product;
 use App\Utils\Config;
-use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
-use flight\util\Collection;
 use PDOException;
 
 class ProductController
 {
-    private const SORT_COLUMNS = [
-        'name' => 'p.name COLLATE NOCASE',
-        'reference' => 'p.reference COLLATE NOCASE',
-        'category' => 'c.name COLLATE NOCASE',
-        'price' => 'p.price',
-        'stock' => 'p.stock',
-    ];
+    private const SORTS = ['name', 'reference', 'category', 'price', 'stock', 'newest'];
 
     /** @var Engine<object> */
     private $app;
@@ -27,8 +21,11 @@ class ProductController
     /** @var Config */
     private $config;
 
-    /** @var SimplePdo */
-    private $db;
+    /** @var Product */
+    private $products;
+
+    /** @var Category */
+    private $categories;
 
     /** @var Session */
     private $session;
@@ -36,11 +33,17 @@ class ProductController
     /**
      * @param Engine<object> $app
      */
-    public function __construct(Engine $app, Config $config, SimplePdo $db, Session $session)
-    {
+    public function __construct(
+        Engine $app,
+        Config $config,
+        Product $products,
+        Category $categories,
+        Session $session
+    ) {
         $this->app = $app;
         $this->config = $config;
-        $this->db = $db;
+        $this->products = $products;
+        $this->categories = $categories;
         $this->session = $session;
     }
 
@@ -52,67 +55,39 @@ class ProductController
             'sort' => $this->queryString('sort'),
             'direction' => strtolower($this->queryString('direction')),
         ];
-        if (!isset(self::SORT_COLUMNS[$filters['sort']])) {
+        if (!in_array($filters['sort'], self::SORTS, true)) {
             $filters['sort'] = 'name';
         }
         if (!in_array($filters['direction'], ['asc', 'desc'], true)) {
-            $filters['direction'] = 'asc';
-        }
-
-        $where = ['p.deleted_at IS NULL'];
-        $params = [];
-        if ($filters['q'] !== '') {
-            $pattern = $this->searchPattern($filters['q']);
-            $where[] = "(p.name LIKE ? ESCAPE '!' OR p.reference LIKE ? ESCAPE '!'
-                OR p.brand LIKE ? ESCAPE '!' OR c.name LIKE ? ESCAPE '!')";
-            array_push($params, $pattern, $pattern, $pattern, $pattern);
+            $filters['direction'] = $filters['sort'] === 'newest' ? 'desc' : 'asc';
         }
         $categoryId = filter_var($filters['category'], FILTER_VALIDATE_INT);
-        if ($categoryId !== false && $categoryId > 0) {
-            $where[] = 'p.category_id = ?';
-            $params[] = $categoryId;
-        } else {
+        if ($categoryId === false || $categoryId < 1) {
             $filters['category'] = '';
         }
 
-        $whereSql = implode(' AND ', $where);
-        $count = $this->db->fetchRow(
-            'SELECT COUNT(*) AS total FROM products p
-             JOIN categories c ON c.id = p.category_id
-             WHERE ' . $whereSql,
-            $params
-        );
-        $total = (int) $count['total'];
         $perPage = min(100, max(1, (int) $this->config->get('pagination.per_page', 10)));
-        $pages = max(1, (int) ceil($total / $perPage));
-        $page = $this->pageNumber($pages);
-
-        $products = $this->db->fetchAll(
-            'SELECT p.id, p.reference, p.brand, p.name, p.price, p.stock,
-                    p.warranty_months, c.name AS category
-             FROM products p
-             JOIN categories c ON c.id = p.category_id
-             WHERE ' . $whereSql . '
-             ORDER BY ' . self::SORT_COLUMNS[$filters['sort']] . ' '
-                . strtoupper($filters['direction']) . ', p.id DESC
-             LIMIT ? OFFSET ?',
-            array_merge($params, [$perPage, ($page - 1) * $perPage])
+        $requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+        $result = $this->products->browse(
+            $filters,
+            $perPage,
+            $requestedPage === false ? 1 : max(1, $requestedPage)
         );
-        $filters['page'] = $page;
+        $filters['page'] = $result['page'];
 
         $this->render('products/index', 'Produits', [
-            'products' => $products,
-            'categories' => $this->categories(),
+            'products' => $result['products'],
+            'categories' => $this->categories->options(),
             'filters' => $filters,
-            'page' => $page,
-            'pages' => $pages,
-            'total' => $total,
+            'page' => $result['page'],
+            'pages' => $result['pages'],
+            'total' => $result['total'],
         ]);
     }
 
     public function show(string $id): void
     {
-        $product = $this->find((int) $id);
+        $product = $this->products->find((int) $id);
         if ($product === null) {
             $this->app->notFound();
             return;
@@ -136,12 +111,7 @@ class ProductController
         }
 
         try {
-            $this->db->runQuery(
-                'INSERT INTO products
-                    (category_id, reference, brand, name, price, stock, warranty_months, image_url)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                $this->dbValues($values)
-            );
+            $id = $this->products->create($values, (int) $this->session->get('user_id'));
         } catch (PDOException $exception) {
             if (strpos($exception->getMessage(), 'UNIQUE constraint failed: products.reference') === false) {
                 throw $exception;
@@ -150,12 +120,12 @@ class ProductController
             return;
         }
 
-        $this->redirectWith('success', 'Produit créé.', 'products/' . (int) $this->db->lastInsertId());
+        $this->redirectWith('success', 'Produit créé.', 'products/' . $id);
     }
 
     public function edit(string $id): void
     {
-        $product = $this->find((int) $id);
+        $product = $this->products->find((int) $id);
         if ($product === null) {
             $this->app->notFound();
             return;
@@ -171,7 +141,7 @@ class ProductController
     public function update(string $id): void
     {
         $productId = (int) $id;
-        if ($this->find($productId) === null) {
+        if ($this->products->find($productId) === null) {
             $this->app->notFound();
             return;
         }
@@ -184,13 +154,7 @@ class ProductController
         }
 
         try {
-            $this->db->runQuery(
-                'UPDATE products
-                 SET category_id = ?, reference = ?, brand = ?, name = ?, price = ?,
-                     stock = ?, warranty_months = ?, image_url = ?
-                 WHERE id = ? AND deleted_at IS NULL',
-                array_merge($this->dbValues($values), [$productId])
-            );
+            $this->products->update($productId, $values, (int) $this->session->get('user_id'));
         } catch (PDOException $exception) {
             if (strpos($exception->getMessage(), 'UNIQUE constraint failed: products.reference') === false) {
                 throw $exception;
@@ -202,8 +166,20 @@ class ProductController
         $this->redirectWith('success', 'Produit modifié.', 'products/' . $productId);
     }
 
+    public function archive(string $id): void
+    {
+        $productId = (int) $id;
+        if ($this->products->find($productId) === null) {
+            $this->app->notFound();
+            return;
+        }
+
+        $this->products->archive($productId, (int) $this->session->get('user_id'));
+        $this->redirectWith('success', 'Produit archivé.', 'products');
+    }
+
     /**
-     * @return array{category_id:string,reference:string,brand:string,name:string,price:string,stock:string,warranty_months:string,image_url:string}
+     * @return array{category_id:string,reference:string,brand:string,name:string,description:string,price:string,stock:string,warranty_months:string,image_url:string}
      */
     private function emptyValues(): array
     {
@@ -212,6 +188,7 @@ class ProductController
             'reference' => '',
             'brand' => '',
             'name' => '',
+            'description' => '',
             'price' => '',
             'stock' => '0',
             'warranty_months' => '12',
@@ -248,10 +225,12 @@ class ProductController
         if (strlen($values['brand']) > 80) {
             $errors['brand'] = 'La marque est limitée à 80 caractères.';
         }
+        if (!preg_match('/\A.{0,2000}\z/su', $values['description'])) {
+            $errors['description'] = 'La description est limitée à 2 000 caractères.';
+        }
 
         $categoryId = filter_var($values['category_id'], FILTER_VALIDATE_INT);
-        if ($categoryId === false || $categoryId < 1
-            || $this->db->fetchRow('SELECT id FROM categories WHERE id = ?', [$categoryId]) === null) {
+        if ($categoryId === false || $categoryId < 1 || !$this->products->categoryIsValid($categoryId)) {
             $errors['category_id'] = 'Choisissez une catégorie valide.';
         }
 
@@ -267,64 +246,21 @@ class ProductController
         if ($warranty === false || $warranty < 0 || $warranty > 120) {
             $errors['warranty_months'] = 'La garantie doit être comprise entre 0 et 120 mois.';
         }
-        if ($values['image_url'] !== ''
-            && (filter_var($values['image_url'], FILTER_VALIDATE_URL) === false
-                || strtolower((string) parse_url($values['image_url'], PHP_URL_SCHEME)) !== 'https')) {
-            $errors['image_url'] = 'Saisissez une URL HTTPS valide ou laissez le champ vide.';
+        if ($values['image_url'] !== '') {
+            $scheme = strtolower((string) parse_url($values['image_url'], PHP_URL_SCHEME));
+            if (filter_var($values['image_url'], FILTER_VALIDATE_URL) === false
+                || !in_array($scheme, ['http', 'https'], true)) {
+                $errors['image_url'] = 'Saisissez une URL HTTP ou HTTPS valide, ou laissez le champ vide.';
+            }
         }
 
         return $errors;
-    }
-
-    /**
-     * @param array<string,string> $values
-     * @return array<int,int|string|null>
-     */
-    private function dbValues(array $values): array
-    {
-        return [
-            (int) $values['category_id'],
-            $values['reference'],
-            $values['brand'] === '' ? null : $values['brand'],
-            $values['name'],
-            (int) $values['price'],
-            (int) $values['stock'],
-            (int) $values['warranty_months'],
-            $values['image_url'] === '' ? null : $values['image_url'],
-        ];
-    }
-
-    /** @return array<int,array{id:int,name:string}> */
-    private function categories(): array
-    {
-        return $this->db->fetchAll('SELECT id, name FROM categories ORDER BY name COLLATE NOCASE');
-    }
-
-    private function find(int $id): ?Collection
-    {
-        return $this->db->fetchRow(
-            'SELECT p.*, c.name AS category
-             FROM products p JOIN categories c ON c.id = p.category_id
-             WHERE p.id = ? AND p.deleted_at IS NULL',
-            [$id]
-        );
-    }
-
-    private function pageNumber(int $pages): int
-    {
-        $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
-        return min($pages, max(1, $page === false ? 1 : $page));
     }
 
     private function queryString(string $key): string
     {
         $value = $_GET[$key] ?? '';
         return is_string($value) ? trim($value) : '';
-    }
-
-    private function searchPattern(string $value): string
-    {
-        return '%' . strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
     }
 
     /**
@@ -336,13 +272,18 @@ class ProductController
         $this->app->render('layout', ['title' => $title]);
     }
 
+    /**
+     * @param array<string,string> $values
+     * @param array<string,string> $errors
+     */
     private function form(?int $id, array $values, array $errors): void
     {
-        $this->render('products/form', $id === null ? 'Nouveau produit' : 'Modifier le produit', [
+        $title = $id === null ? 'Nouveau produit' : 'Modifier le produit';
+        $this->render('products/form', $title, [
             'id' => $id,
             'values' => $values,
             'errors' => $errors,
-            'categories' => $this->categories(),
+            'categories' => $this->categories->options(),
         ]);
     }
 

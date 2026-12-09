@@ -42,4 +42,14 @@ $db = DatabaseFactory::create($config);
 $db->exec('PRAGMA foreign_keys = ON');
 $db->exec($schema);
 
+$productColumns = $db->fetchAll('PRAGMA table_info(products)');
+$columnNames = array_column($productColumns, 'name');
+if (!in_array('description', $columnNames, true)) {
+    $db->exec('ALTER TABLE products ADD COLUMN description TEXT');
+}
+if (!in_array('created_at', $columnNames, true)) {
+    $db->exec('ALTER TABLE products ADD COLUMN created_at TEXT');
+}
+$db->exec('UPDATE products SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL');
+
 echo "Schéma appliqué sans supprimer la base : $path\n";

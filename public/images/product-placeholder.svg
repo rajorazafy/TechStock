@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-labelledby="title">
+  <title id="title">Image de produit indisponible</title>
+  <rect width="640" height="420" fill="#eef2f8"/>
+  <rect x="210" y="110" width="220" height="150" rx="14" fill="#d0d5dd"/>
+  <circle cx="276" cy="158" r="20" fill="#98a2b3"/>
+  <path d="m225 240 65-60 44 38 30-28 51 50" fill="none" stroke="#98a2b3" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"/>
+  <text x="320" y="315" fill="#667085" font-family="system-ui,sans-serif" font-size="24" text-anchor="middle">Image indisponible</text>
+</svg>

@@ -42,10 +42,12 @@ CREATE TABLE IF NOT EXISTS products (
     reference       TEXT NOT NULL UNIQUE,
     brand           TEXT,
     name            TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    description     TEXT,
     price           INTEGER NOT NULL CHECK (price > 0),
     stock           INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
     warranty_months INTEGER NOT NULL DEFAULT 12 CHECK (warranty_months >= 0),
     image_url       TEXT,
+    created_at      TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at      TEXT
 );
 

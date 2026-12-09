@@ -17,6 +17,10 @@ $action = $base_url . ($editing ? 'products/' . (int) $id : 'products');
         <input id="name" name="name" maxlength="120" required value="<?= $e($values['name']) ?>">
         <?php if (isset($errors['name'])): ?><p class="form-error" role="alert"><?= $e($errors['name']) ?></p><?php endif; ?>
 
+        <label for="description">Description</label>
+        <textarea id="description" name="description" maxlength="2000" rows="5"><?= $e($values['description']) ?></textarea>
+        <?php if (isset($errors['description'])): ?><p class="form-error" role="alert"><?= $e($errors['description']) ?></p><?php endif; ?>
+
         <label for="reference">Référence</label>
         <input id="reference" name="reference" maxlength="50" required value="<?= $e($values['reference']) ?>">
         <?php if (isset($errors['reference'])): ?><p class="form-error" role="alert"><?= $e($errors['reference']) ?></p><?php endif; ?>
@@ -50,7 +54,7 @@ $action = $base_url . ($editing ? 'products/' . (int) $id : 'products');
             value="<?= $e($values['warranty_months']) ?>">
         <?php if (isset($errors['warranty_months'])): ?><p class="form-error" role="alert"><?= $e($errors['warranty_months']) ?></p><?php endif; ?>
 
-        <label for="image_url">URL d’image HTTPS (facultative)</label>
+        <label for="image_url">URL d’image HTTP ou HTTPS (facultative)</label>
         <input id="image_url" name="image_url" type="url" value="<?= $e($values['image_url']) ?>">
         <?php if (isset($errors['image_url'])): ?><p class="form-error" role="alert"><?= $e($errors['image_url']) ?></p><?php endif; ?>
 

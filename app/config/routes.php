@@ -13,6 +13,7 @@ use App\Controller\HomeController;
 use App\Controller\AuthController;
 use App\Controller\AdminDashboardController;
 use App\Controller\CustomerController;
+use App\Controller\CategoryController;
 use App\Controller\ProductController;
 use App\Controller\OrderController;
 use App\Controller\UserController;
@@ -24,6 +25,9 @@ use flight\net\Router;
 
 $router->group('', function (Router $router) {
     $router->get('/', [HomeController::class, 'index']);
+    $router->get('/home', [ProductController::class, 'index']);
+    $router->get('/products', [ProductController::class, 'index']);
+    $router->get('/products/@id:[0-9]+', [ProductController::class, 'show']);
     $router->get('/health', [HomeController::class, 'health']);
     $router->get('/register', [AuthController::class, 'showRegister']);
     $router->post('/register', [AuthController::class, 'register']);
@@ -96,16 +100,21 @@ $router->group('', function (Router $router) {
 }, $allow('accounts.role'));
 
 $router->group('', function (Router $router) {
+    $router->get('/admin/categories', [CategoryController::class, 'index']);
+    $router->get('/admin/categories/create', [CategoryController::class, 'create']);
+    $router->post('/admin/categories', [CategoryController::class, 'store']);
+    $router->get('/admin/categories/@id:[0-9]+/edit', [CategoryController::class, 'edit']);
+    $router->post('/admin/categories/@id:[0-9]+', [CategoryController::class, 'update']);
+    $router->post('/admin/categories/@id:[0-9]+/delete', [CategoryController::class, 'delete']);
+}, $allow('categories.manage'));
+
+$router->group('', function (Router $router) {
     $router->get('/products/create', [ProductController::class, 'create']);
     $router->post('/products', [ProductController::class, 'store']);
     $router->get('/products/@id:[0-9]+/edit', [ProductController::class, 'edit']);
     $router->post('/products/@id:[0-9]+', [ProductController::class, 'update']);
+    $router->post('/products/@id:[0-9]+/archive', [ProductController::class, 'archive']);
 }, $allow('products.manage'));
-
-$router->group('', function (Router $router) {
-    $router->get('/products', [ProductController::class, 'index']);
-    $router->get('/products/@id:[0-9]+', [ProductController::class, 'show']);
-}, $allow('products.view'));
 
 $router->group('', function (Router $router) {
     $router->get('/orders', [OrderController::class, 'index']);

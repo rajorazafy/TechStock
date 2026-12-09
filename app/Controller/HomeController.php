@@ -4,6 +4,7 @@ declare(strict_types=1); // PHP refuse de convertir automatiquement un type en u
 
 namespace App\Controller;
 
+use App\Model\Product;
 use App\Utils\Config;
 use flight\database\SimplePdo;
 use flight\Engine;
@@ -20,16 +21,20 @@ class HomeController
     /** @var Config */
     private $config;
 
+    /** @var Product */
+    private $products;
+
     /** @var SimplePdo */
     private $db;
 
     /**
      * @param Engine<object> $app
      */
-    public function __construct(Engine $app, Config $config, SimplePdo $db)
+    public function __construct(Engine $app, Config $config, Product $products, SimplePdo $db)
     {
         $this->app = $app;
         $this->config = $config;
+        $this->products = $products;
         $this->db = $db;
     }
 
@@ -39,15 +44,7 @@ class HomeController
         $products = [];
 
         try {
-            $products = $this->db->fetchAll(
-                'SELECT p.reference, p.brand, p.name, p.price, p.stock,
-                        p.warranty_months, p.image_url, c.name AS category
-                 FROM products p
-                 JOIN categories c ON c.id = p.category_id
-                 WHERE p.deleted_at IS NULL
-                 ORDER BY p.id DESC
-                 LIMIT 8'
-            );
+            $products = $this->products->featured(8);
         } catch (\Throwable $e) {
             $dbOk = false; // base absente : lancer composer db:init
         }

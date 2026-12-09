@@ -1,6 +1,11 @@
 <?php
 $e = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $canManage = in_array($auth_role, $permissions['products.manage'], true);
+$imageUrl = trim((string) ($product['image_url'] ?? ''));
+$imageScheme = strtolower((string) parse_url($imageUrl, PHP_URL_SCHEME));
+$hasImage = $imageUrl !== ''
+    && filter_var($imageUrl, FILTER_VALIDATE_URL) !== false
+    && in_array($imageScheme, ['http', 'https'], true);
 ?>
 <p class="breadcrumb">
     <a href="<?= $e($base_url) ?>">Accueil</a> /
@@ -8,6 +13,12 @@ $canManage = in_array($auth_role, $permissions['products.manage'], true);
 </p>
 <section class="card">
     <h1><?= $e($product['name']) ?></h1>
+    <div class="product-detail-image">
+        <img src="<?= $e($hasImage ? $imageUrl : $base_url . 'images/product-placeholder.svg') ?>"
+            data-fallback="<?= $e($base_url) ?>images/product-placeholder.svg"
+            alt="<?= $e($product['name']) ?>">
+    </div>
+    <p><?= nl2br($e($product['description'] ?? '')) ?></p>
     <dl>
         <dt>Catégorie</dt><dd><?= $e($product['category']) ?></dd>
         <dt>Référence</dt><dd><?= $e($product['reference']) ?></dd>
@@ -18,5 +29,9 @@ $canManage = in_array($auth_role, $permissions['products.manage'], true);
     </dl>
     <?php if ($canManage): ?>
         <p><a class="btn" href="<?= $e($base_url) ?>products/<?= (int) $product['id'] ?>/edit">Modifier</a></p>
+        <form method="post" action="<?= $e($base_url) ?>products/<?= (int) $product['id'] ?>/archive">
+            <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
+            <button type="submit" class="danger">Archiver ce produit</button>
+        </form>
     <?php endif; ?>
 </section>

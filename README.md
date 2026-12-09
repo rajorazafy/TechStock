@@ -17,9 +17,9 @@ composer db:init          # crée database/techstock.sqlite (schema.sql + seed.s
 composer start            # http://localhost:8000
 ```
 
-Pour appliquer les ajouts idempotents de `database/schema.sql` à une base existante sans la supprimer, utiliser `composer db:schema`.
+Pour appliquer les ajouts idempotents de `database/schema.sql` à une base existante sans la supprimer, utiliser `composer db:schema`. Cette commande ajoute également les colonnes de description et de date de création des produits aux bases existantes.
 
-`composer db:init` supprime la base existante avant de la recréer. Il faut le relancer après chaque changement de `schema.sql` qui modifie une table ou une contrainte. Pour appliquer seulement des ajouts (nouvelles tables, index, triggers) sans supprimer la base, utiliser `composer db:schema`.
+`composer db:init` supprime la base existante avant de la recréer. Pour appliquer des ajouts (colonnes, tables, index ou triggers) sans supprimer la base, utiliser `composer db:schema`.
 
 Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`.
 
@@ -28,13 +28,13 @@ Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `m
 ```
 techstock/
 |-- public/index.php        # point d'entrée web uniquement
-|-- public/css/, public/js/ # fichiers publics
+|-- public/css/, public/js/, public/images/ # fichiers publics
 |-- app/
 |   |-- config/             # bootstrap, services (DB, session, Dice), routes, permissions
 |   |-- Utils/              # Config, Env, DatabaseFactory, Forbidden, LoginRateLimiter
 |   |-- Controller/         # App\Controller\*  : code exécuté par les routes
 |   |-- Middleware/         # App\Middleware\*  : connexion, rôle, CSRF, en-têtes
-|   |-- Model/              # App\Model\*       : accès aux tables (ActiveRecord)
+|   |-- Model/              # App\Model\*       : accès aux tables et journalisation
 |   |-- views/              # pages PHP (layout.php, home.php, auth/, customers/, products/, orders/, errors/)
 |   |-- cache/              # cache (non versionné)
 |   `-- log/                # journaux (non versionnés)
