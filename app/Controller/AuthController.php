@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Customer;
 use App\Utils\Config;
 use App\Utils\LoginRateLimiter;
 use flight\database\SimplePdo;
@@ -12,6 +13,7 @@ use flight\Session;
 use flight\util\Collection;
 use PDOException;
 use RuntimeException;
+use Throwable;
 
 class AuthController
 {
@@ -23,6 +25,9 @@ class AuthController
 
     /** @var SimplePdo */
     private $db;
+
+    /** @var Customer */
+    private $customers;
 
     /** @var Session */
     private $session;
@@ -37,12 +42,14 @@ class AuthController
         Engine $app,
         Config $config,
         SimplePdo $db,
+        Customer $customers,
         Session $session,
         LoginRateLimiter $loginRateLimiter
     ) {
         $this->app = $app;
         $this->config = $config;
         $this->db = $db;
+        $this->customers = $customers;
         $this->session = $session;
         $this->loginRateLimiter = $loginRateLimiter;
     }
@@ -59,9 +66,10 @@ class AuthController
     {
         $name = trim($this->postValue('name'));
         $email = strtolower(trim($this->postValue('email')));
+        $phone = str_replace(' ', '', trim($this->postValue('phone')));
         $password = $this->postValue('password');
         $passwordConfirmation = $this->postValue('password_confirmation');
-        $values = ['name' => $name, 'email' => $email];
+        $values = ['name' => $name, 'email' => $email, 'phone' => $phone];
         $errors = [];
 
         if (!preg_match('/\A.{1,100}\z/u', $name)) {
@@ -69,6 +77,9 @@ class AuthController
         }
         if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             $errors['email'] = 'Saisissez une adresse e-mail valide.';
+        }
+        if (!preg_match('/\A\+?[0-9]{7,15}\z/', $phone)) {
+            $errors['phone'] = 'Le téléphone doit contenir de 7 à 15 chiffres.';
         }
         if (strlen($password) < 8 || strlen($password) > 4096) {
             $errors['password'] = 'Le mot de passe doit contenir au moins 8 caractères.';
@@ -82,22 +93,32 @@ class AuthController
             return;
         }
 
-        // Le rôle et l'état sont fixés par le serveur, jamais par le formulaire
+        // Le rôle et l'état sont fixés par le serveur, jamais par le formulaire.
+        // Le compte et sa fiche client sont créés ensemble ou pas du tout.
+        $this->db->beginTransaction();
         try {
             $this->db->runQuery(
                 'INSERT INTO users (name, email, password_hash, role, is_active)
                  VALUES (?, ?, ?, ?, ?)',
                 [$name, $email, password_hash($password, PASSWORD_DEFAULT), 'user', 1]
             );
-        } catch (PDOException $exception) {
-            // La colonne email est UNIQUE dans la base
-            if (strpos($exception->getMessage(), 'UNIQUE constraint failed: users.email') === false) {
+            $userId = (int) $this->db->lastInsertId();
+            $this->customers->createForUser($userId, $name, $phone);
+            $this->db->commit();
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($exception instanceof PDOException
+                && strpos($exception->getMessage(), 'UNIQUE constraint failed: users.email') !== false) {
+                $errors = ['email' => 'Cette adresse e-mail est déjà utilisée.'];
+            } elseif ($exception instanceof PDOException
+                && strpos($exception->getMessage(), 'UNIQUE constraint failed: customers.phone') !== false) {
+                $errors = ['phone' => 'Ce téléphone appartient déjà à un autre client.'];
+            } else {
                 throw $exception;
             }
-            $this->render('auth/register', 'Inscription', [
-                'errors' => ['email' => 'Cette adresse e-mail est déjà utilisée.'],
-                'values' => $values,
-            ]);
+            $this->render('auth/register', 'Inscription', ['errors' => $errors, 'values' => $values]);
             return;
         }
 
@@ -346,12 +367,19 @@ class AuthController
 
         $this->loginRateLimiter->clear($email, $ipAddress);
         $role = (string) $user['role'];
+        $customer = $this->customers->findActiveByUserId((int) $user['id']);
         $this->session->regenerate(true);
         $this->session->set('user_id', (int) $user['id']);
         $this->session->set('role', $role);
+        $this->session->set('customer_id', $customer === null ? null : (int) $customer['id']);
         $this->session->set('token_version', (int) $user['token_version']);
         $this->session->set('csrf_token', bin2hex(random_bytes(32)));
-        $this->session->set('flash', ['type' => 'success', 'message' => 'Connexion réussie.']);
+        $this->session->set('flash', [
+            'type' => $role === 'user' && $customer === null ? 'error' : 'success',
+            'message' => $role === 'user' && $customer === null
+                ? 'Votre compte n’est associé à aucune fiche client. Contactez un administrateur.'
+                : 'Connexion réussie.',
+        ]);
 
         $destination = in_array($role, ['manager', 'admin'], true) ? 'admin/dashboard' : '';
         $this->redirect($destination);

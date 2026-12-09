@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Customer;
 use App\Utils\Config;
 use flight\database\SimplePdo;
 use flight\Engine;
@@ -31,13 +32,21 @@ class OrderController
 
     private $db;
 
+    private $customers;
+
     private $session;
 
-    public function __construct(Engine $app, Config $config, SimplePdo $db, Session $session)
-    {
+    public function __construct(
+        Engine $app,
+        Config $config,
+        SimplePdo $db,
+        Customer $customers,
+        Session $session
+    ) {
         $this->app = $app;
         $this->config = $config;
         $this->db = $db;
+        $this->customers = $customers;
         $this->session = $session;
     }
 
@@ -155,7 +164,8 @@ class OrderController
             $this->form(null, $values, ['lines' => 'Le formulaire contient des lignes invalides.']);
             return;
         }
-        $errors = $this->validateCustomer($values['customer_id']);
+        $errors = [];
+        $customerId = $this->resolveCustomerId($values, $errors);
         if ($errors !== []) {
             $this->form(null, $values, $errors);
             return;
@@ -172,7 +182,7 @@ class OrderController
 
             $this->db->runQuery(
                 'INSERT INTO orders (customer_id, user_id, status) VALUES (?, ?, ?)',
-                [(int) $values['customer_id'], (int) $this->session->get('user_id'), 'draft']
+                [$customerId, (int) $this->session->get('user_id'), 'draft']
             );
             $orderId = (int) $this->db->lastInsertId();
             $this->insertLines($orderId, $lines);
@@ -262,7 +272,8 @@ class OrderController
             $this->form($orderId, $values, ['lines' => 'Le formulaire contient des lignes invalides.']);
             return;
         }
-        $errors = $this->validateCustomer($values['customer_id']);
+        $errors = [];
+        $customerId = $this->resolveCustomerId($values, $errors);
         if ($errors !== []) {
             $this->form($orderId, $values, $errors);
             return;
@@ -276,10 +287,9 @@ class OrderController
                 $this->form($orderId, $values, $lineErrors);
                 return;
             }
-
             $update = $this->db->runQuery(
                 "UPDATE orders SET customer_id = ? WHERE id = ? AND user_id = ? AND status = 'draft'",
-                [(int) $values['customer_id'], $orderId, (int) $this->session->get('user_id')]
+                [$customerId, $orderId, (int) $this->session->get('user_id')]
             );
             if ($update->rowCount() !== 1) {
                 $this->db->rollBack();
@@ -417,6 +427,33 @@ class OrderController
         return [];
     }
 
+    /**
+     * Users always use their linked customer record; staff may select an active customer.
+     *
+     * @param array<string,mixed> $values
+     * @param array<string,string> $errors
+     */
+    private function resolveCustomerId(array &$values, array &$errors): ?int
+    {
+        if ($this->canManageAll()) {
+            $errors = $this->validateCustomer((string) $values['customer_id']);
+            if ($errors !== []) {
+                return null;
+            }
+            return (int) $values['customer_id'];
+        }
+
+        $customer = $this->customers->findActiveByUserId((int) $this->session->get('user_id'));
+        if ($customer === null) {
+            $errors['customer_id'] = 'Votre compte n’est associé à aucune fiche client. Contactez un administrateur.';
+            return null;
+        }
+
+        $customerId = (int) $customer['id'];
+        $values['customer_id'] = (string) $customerId;
+        return $customerId;
+    }
+
     private function prepareLines(array $inputLines): array
     {
         $lines = [];
@@ -504,13 +541,19 @@ class OrderController
 
     private function form(?int $id, array $values, array $errors): void
     {
+        $canManageAll = $this->canManageAll();
+        $linkedCustomer = $canManageAll
+            ? null
+            : $this->customers->findActiveByUserId((int) $this->session->get('user_id'));
         $this->render('orders/form', $id === null ? 'Nouvelle commande' : 'Modifier la commande', [
             'id' => $id,
             'values' => $values,
             'errors' => $errors,
-            'customers' => $this->db->fetchAll(
+            'canManageAll' => $canManageAll,
+            'linkedCustomer' => $linkedCustomer,
+            'customers' => $canManageAll ? $this->db->fetchAll(
                 'SELECT id, name FROM customers WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE'
-            ),
+            ) : [],
             'products' => $this->db->fetchAll(
                 'SELECT id, reference, name, price, stock FROM products
                  WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE'

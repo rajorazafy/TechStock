@@ -60,4 +60,21 @@ foreach ($accounts as [$name, $email, $role]) {
     ]);
 }
 
+$demoUser = $db->fetchRow('SELECT id FROM users WHERE email = ? AND role = ?', [
+    'user@techstock.test',
+    'user',
+]);
+if ($demoUser !== null
+    && $db->fetchRow('SELECT id FROM customers WHERE user_id = ?', [(int) $demoUser['id']]) === null) {
+    $demoPhone = '0340000005';
+    if ($db->fetchRow('SELECT id FROM customers WHERE phone = ?', [$demoPhone]) !== null) {
+        throw new RuntimeException('Le téléphone réservé au client de démonstration est déjà utilisé.');
+    }
+
+    $db->runQuery(
+        'INSERT INTO customers (user_id, name, phone, address) VALUES (?, ?, ?, ?)',
+        [(int) $demoUser['id'], 'Utilisateur démo', $demoPhone, 'Antananarivo']
+    );
+}
+
 echo "Base créée : $path\n";

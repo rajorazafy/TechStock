@@ -13,16 +13,24 @@ $lines = $values['lines'] === [] ? [['product_id' => '', 'quantity' => '1']] : $
     <h1><?= $editing ? 'Modifier la commande #' . (int) $id : 'Nouvelle commande' ?></h1>
     <form method="post" action="<?= $e($action) ?>" class="auth-form" data-order-form>
         <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
-        <label for="customer_id">Client</label>
-        <select id="customer_id" name="customer_id" required>
-            <option value="">Choisir un client</option>
-            <?php foreach ($customers as $customer): ?>
-                <option value="<?= (int) $customer['id'] ?>"
-                    <?= (string) $customer['id'] === $values['customer_id'] ? 'selected' : '' ?>>
-                    <?= $e($customer['name']) ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
+        <?php if ($canManageAll): ?>
+            <label for="customer_id">Client</label>
+            <select id="customer_id" name="customer_id" required>
+                <option value="">Choisir un client</option>
+                <?php foreach ($customers as $customer): ?>
+                    <option value="<?= (int) $customer['id'] ?>"
+                        <?= (string) $customer['id'] === $values['customer_id'] ? 'selected' : '' ?>>
+                        <?= $e($customer['name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        <?php elseif ($linkedCustomer !== null): ?>
+            <p>Client associé à votre compte : <strong><?= $e($linkedCustomer['name']) ?></strong></p>
+        <?php else: ?>
+            <p class="form-error" role="alert">
+                Aucune fiche client n’est associée à votre compte. Contactez un administrateur.
+            </p>
+        <?php endif; ?>
         <?php if (isset($errors['customer_id'])): ?>
             <p class="form-error" role="alert"><?= $e($errors['customer_id']) ?></p>
         <?php endif; ?>

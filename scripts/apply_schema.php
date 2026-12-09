@@ -40,6 +40,18 @@ if ($schema === false) {
 
 $db = DatabaseFactory::create($config);
 $db->exec('PRAGMA foreign_keys = ON');
+
+$existingCustomerTable = $db->fetchRow(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'customers'"
+);
+if ($existingCustomerTable !== null) {
+    $customerColumns = $db->fetchAll('PRAGMA table_info(customers)');
+    $customerColumnNames = array_column($customerColumns, 'name');
+    if (!in_array('user_id', $customerColumnNames, true)) {
+        $db->exec('ALTER TABLE customers ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
+    }
+}
+
 $db->exec($schema);
 
 $productColumns = $db->fetchAll('PRAGMA table_info(products)');
@@ -51,5 +63,15 @@ if (!in_array('created_at', $columnNames, true)) {
     $db->exec('ALTER TABLE products ADD COLUMN created_at TEXT');
 }
 $db->exec('UPDATE products SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL');
+
+$customerColumns = $db->fetchAll('PRAGMA table_info(customers)');
+$customerColumnNames = array_column($customerColumns, 'name');
+if (!in_array('user_id', $customerColumnNames, true)) {
+    $db->exec('ALTER TABLE customers ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
+}
+$db->exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS ux_customers_user_id
+     ON customers(user_id) WHERE user_id IS NOT NULL'
+);
 
 echo "Schéma appliqué sans supprimer la base : $path\n";

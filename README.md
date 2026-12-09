@@ -17,11 +17,13 @@ composer db:init          # crée database/techstock.sqlite (schema.sql + seed.s
 composer start            # http://localhost:8000
 ```
 
-Pour appliquer les ajouts idempotents de `database/schema.sql` à une base existante sans la supprimer, utiliser `composer db:schema`. Cette commande ajoute également les colonnes de description et de date de création des produits aux bases existantes.
+Pour appliquer les ajouts idempotents de `database/schema.sql` à une base existante sans la supprimer, utiliser `composer db:schema`. Cette commande ajoute également les colonnes de description et de date de création des produits ainsi que la liaison des clients aux comptes.
 
 `composer db:init` supprime la base existante avant de la recréer. Pour appliquer des ajouts (colonnes, tables, index ou triggers) sans supprimer la base, utiliser `composer db:schema`.
 
 Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`.
+
+L’inscription crée dans une même transaction un compte client et sa fiche client (un numéro de téléphone est requis). Pour associer une fiche historique à un compte existant, un administrateur peut exécuter `php scripts/link_customer_account.php <admin-id> <customer-id> <user-id>` ; le script affiche les identités et demande une confirmation explicite avant d’effectuer et d’auditer le lien.
 
 ## Structure
 

@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS auth_login_attempts (
 
 CREATE TABLE IF NOT EXISTS customers (
     id         INTEGER PRIMARY KEY,
+    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
     name       TEXT NOT NULL CHECK (length(trim(name)) > 0),
     phone      TEXT NOT NULL,
     address    TEXT,
@@ -30,6 +31,8 @@ CREATE TABLE IF NOT EXISTS customers (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_customers_phone
     ON customers(phone) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_customers_user_id
+    ON customers(user_id) WHERE user_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS categories (
     id   INTEGER PRIMARY KEY,
@@ -114,6 +117,27 @@ BEGIN
 
     SELECT RAISE(ABORT, 'client supprime')
     WHERE EXISTS (SELECT 1 FROM customers WHERE id = NEW.customer_id AND deleted_at IS NOT NULL);
+END;
+
+CREATE TRIGGER IF NOT EXISTS order_customer_owner_insert BEFORE INSERT ON orders
+BEGIN
+    SELECT RAISE(ABORT, 'client non associe au compte')
+    WHERE EXISTS (SELECT 1 FROM users WHERE id = NEW.user_id AND role = 'user')
+      AND NOT EXISTS (
+          SELECT 1 FROM customers
+          WHERE id = NEW.customer_id AND user_id = NEW.user_id AND deleted_at IS NULL
+      );
+END;
+
+CREATE TRIGGER IF NOT EXISTS order_customer_owner_update
+BEFORE UPDATE OF customer_id, user_id ON orders
+BEGIN
+    SELECT RAISE(ABORT, 'client non associe au compte')
+    WHERE EXISTS (SELECT 1 FROM users WHERE id = NEW.user_id AND role = 'user')
+      AND NOT EXISTS (
+          SELECT 1 FROM customers
+          WHERE id = NEW.customer_id AND user_id = NEW.user_id AND deleted_at IS NULL
+      );
 END;
 
 CREATE TRIGGER IF NOT EXISTS customer_soft_delete BEFORE UPDATE OF deleted_at ON customers

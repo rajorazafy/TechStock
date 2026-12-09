@@ -23,6 +23,13 @@
             <p class="form-error" role="alert"><?= $e($errors['email']) ?></p>
         <?php endif; ?>
 
+        <label for="phone">Téléphone</label>
+        <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="16" required
+            value="<?= $e($values['phone'] ?? '') ?>">
+        <?php if (isset($errors['phone'])): ?>
+            <p class="form-error" role="alert"><?= $e($errors['phone']) ?></p>
+        <?php endif; ?>
+
         <label for="password">Mot de passe</label>
         <input id="password" name="password" type="password" autocomplete="new-password"
             minlength="8" maxlength="4096" required>

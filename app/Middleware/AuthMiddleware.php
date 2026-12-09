@@ -42,21 +42,34 @@ class AuthMiddleware
         $userId = filter_var($this->session->get('user_id'), FILTER_VALIDATE_INT);
         $sessionRole = $this->session->get('role');
         $sessionVersion = filter_var($this->session->get('token_version'), FILTER_VALIDATE_INT);
+        $sessionCustomerId = $this->session->get('customer_id');
 
         if ($userId === false || $userId < 1 || !is_string($sessionRole) || $sessionVersion === false) {
             return $this->rejectSession();
         }
+        if ($sessionCustomerId !== null
+            && filter_var($sessionCustomerId, FILTER_VALIDATE_INT) === false) {
+            return $this->rejectSession();
+        }
 
         $user = $this->db->fetchRow(
-            'SELECT role, is_active, token_version FROM users WHERE id = ?',
+            'SELECT u.role, u.is_active, u.token_version, c.id AS customer_id
+             FROM users u
+             LEFT JOIN customers c ON c.user_id = u.id AND c.deleted_at IS NULL
+             WHERE u.id = ?',
             [$userId]
         );
+        $customerId = $user !== null && $user['customer_id'] !== null
+            ? (int) $user['customer_id']
+            : null;
+        $sessionCustomerId = $sessionCustomerId === null ? null : (int) $sessionCustomerId;
 
         if (
             $user === null
             || (int) $user['is_active'] !== 1
             || !hash_equals((string) $user['role'], $sessionRole)
             || (int) $user['token_version'] !== $sessionVersion
+            || $customerId !== $sessionCustomerId
         ) {
             return $this->rejectSession();
         }
