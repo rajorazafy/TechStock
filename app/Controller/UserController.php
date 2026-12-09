@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\User;
 use App\Utils\Config;
-use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
 
@@ -20,8 +20,8 @@ class UserController
     /** @var Config */
     private $config;
 
-    /** @var SimplePdo */
-    private $db;
+    /** @var User */
+    private $users;
 
     /** @var Session */
     private $session;
@@ -29,17 +29,17 @@ class UserController
     /**
      * @param Engine<object> $app
      */
-    public function __construct(Engine $app, Config $config, SimplePdo $db, Session $session)
+    public function __construct(Engine $app, Config $config, User $users, Session $session)
     {
         $this->app = $app;
         $this->config = $config;
-        $this->db = $db;
+        $this->users = $users;
         $this->session = $session;
     }
 
     public function index(): void
     {
-        $users = $this->db->fetchAll('SELECT id, name, email, role, is_active FROM users ORDER BY name');
+        $users = $this->users->all();
 
         $this->app->render('users/index', [
             'users' => $users,
@@ -57,10 +57,7 @@ class UserController
 
         $active = ($_POST['is_active'] ?? '') === '1' ? 1 : 0;
         // token_version + 1 ferme les sessions ouvertes de ce compte
-        $this->db->runQuery(
-            'UPDATE users SET is_active = ?, token_version = token_version + 1 WHERE id = ?',
-            [$active, (int) $id]
-        );
+        $this->users->setActive((int) $id, $active);
 
         $this->back('success', $active === 1 ? 'Compte activé.' : 'Compte désactivé.');
     }
@@ -77,10 +74,7 @@ class UserController
             return;
         }
 
-        $this->db->runQuery(
-            'UPDATE users SET role = ?, token_version = token_version + 1 WHERE id = ?',
-            [$role, (int) $id]
-        );
+        $this->users->setRole((int) $id, $role);
 
         $this->back('success', 'Rôle modifié.');
     }
@@ -88,7 +82,7 @@ class UserController
     /** Refuse un compte inexistant, ou son propre compte. */
     private function canChange(int $id): bool
     {
-        if ($this->db->fetchRow('SELECT id FROM users WHERE id = ?', [$id]) === null) {
+        if (!$this->users->exists($id)) {
             $this->app->notFound();
             return false;
         }
