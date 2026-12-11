@@ -58,6 +58,7 @@ class AccountController
 
         $values = [
             'name' => trim($this->postValue('name')),
+            'email' => strtolower(trim($this->postValue('email'))),
             'phone' => str_replace(' ', '', trim($this->postValue('phone'))),
             'address' => trim($this->postValue('address')),
         ];
@@ -71,22 +72,36 @@ class AccountController
         if (!preg_match('/\A.{0,200}\z/su', $values['address'])) {
             $errors['address'] = 'L’adresse est limitée à 200 caractères.';
         }
+        if (strlen($values['email']) > 254 || filter_var($values['email'], FILTER_VALIDATE_EMAIL) === false) {
+            $errors['email'] = 'Saisissez une adresse e-mail valide.';
+        }
+        $emailChanged = $values['email'] !== strtolower((string) $account['email']);
+        if ($emailChanged && $this->db->fetchRow(
+            'SELECT id FROM users WHERE email = ? AND id <> ?',
+            [$values['email'], (int) $this->session->get('user_id')]
+        ) !== null) {
+            $errors['email'] = 'Cette adresse e-mail est déjà utilisée.';
+        }
 
         $currentPassword = $this->postValue('current_password');
         $newPassword = $this->postValue('new_password');
         $confirmation = $this->postValue('password_confirmation');
         $passwordChanged = $newPassword !== '';
-        if ($passwordChanged) {
+        if ($passwordChanged || $emailChanged) {
             if (!password_verify($currentPassword, (string) $account['password_hash'])) {
                 $errors['current_password'] = 'Le mot de passe actuel est incorrect.';
             }
+        } elseif ($currentPassword !== '') {
+            $errors['current_password'] = 'Le mot de passe actuel ne sert que pour un changement de compte.';
+        }
+        if ($passwordChanged) {
             if (strlen($newPassword) < 8 || strlen($newPassword) > 4096) {
                 $errors['new_password'] = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
             }
             if ($newPassword !== $confirmation) {
                 $errors['password_confirmation'] = 'Les mots de passe ne correspondent pas.';
             }
-        } elseif ($currentPassword !== '' || $confirmation !== '') {
+        } elseif ($confirmation !== '') {
             $errors['new_password'] = 'Saisissez un nouveau mot de passe pour le modifier.';
         }
 
@@ -110,18 +125,33 @@ class AccountController
                 }
                 $this->db->runQuery(
                     'UPDATE users
-                     SET name = ?, password_hash = ?, token_version = token_version + 1
+                     SET name = ?, email = ?, password_hash = ?, token_version = token_version + 1
                      WHERE id = ?',
-                    [$values['name'], $passwordHash, $userId]
+                    [$values['name'], $values['email'], $passwordHash, $userId]
+                );
+            } elseif ($emailChanged) {
+                $this->db->runQuery(
+                    'UPDATE users SET name = ?, email = ?, token_version = token_version + 1 WHERE id = ?',
+                    [$values['name'], $values['email'], $userId]
                 );
             } else {
                 $this->db->runQuery('UPDATE users SET name = ? WHERE id = ?', [$values['name'], $userId]);
+            }
+            if ($emailChanged) {
+                $this->auditLog->record($userId, 'account.email_changed', 'user', $userId);
             }
             $this->auditLog->record($userId, 'account.updated', 'customer', $customerId);
             $this->db->commit();
         } catch (PDOException $exception) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
+            }
+            if (strpos($exception->getMessage(), 'UNIQUE constraint failed: users.email') !== false) {
+                $this->form(
+                    array_merge($account, $values),
+                    ['email' => 'Cette adresse e-mail est déjà utilisée.']
+                );
+                return;
             }
             if (strpos($exception->getMessage(), 'UNIQUE constraint failed: customers.phone') !== false) {
                 $this->form(
@@ -138,7 +168,7 @@ class AccountController
             throw $exception;
         }
 
-        if ($passwordChanged) {
+        if ($passwordChanged || $emailChanged) {
             $this->session->set('token_version', (int) $account['token_version'] + 1);
             $this->session->regenerate(true);
             $this->session->set('csrf_token', bin2hex(random_bytes(32)));

@@ -19,6 +19,7 @@ use App\Controller\OrderController;
 use App\Controller\UserController;
 use App\Controller\CartController;
 use App\Controller\AccountController;
+use App\Controller\AdminArchiveController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\RoleMiddleware;
@@ -85,6 +86,14 @@ $router->group('', function (Router $router) {
 }, $allow('dashboard.view'));
 
 $router->group('', function (Router $router) {
+    $router->get('/admin/archive', [AdminArchiveController::class, 'index']);
+    $router->get('/admin/archive/customers/@id:[0-9]+/delete', [AdminArchiveController::class, 'confirmCustomer']);
+    $router->post('/admin/archive/customers/@id:[0-9]+/delete', [AdminArchiveController::class, 'deleteCustomer']);
+    $router->get('/admin/archive/products/@id:[0-9]+/delete', [AdminArchiveController::class, 'confirmProduct']);
+    $router->post('/admin/archive/products/@id:[0-9]+/delete', [AdminArchiveController::class, 'deleteProduct']);
+}, $allow('archive.manage'));
+
+$router->group('', function (Router $router) {
     $router->get('/customers/create', [CustomerController::class, 'create']);
     $router->post('/customers', [CustomerController::class, 'store']);
 }, $allow('customers.create'));
@@ -122,8 +131,12 @@ $router->group('', function (Router $router) {
     $router->post('/admin/categories', [CategoryController::class, 'store']);
     $router->get('/admin/categories/@id:[0-9]+/edit', [CategoryController::class, 'edit']);
     $router->post('/admin/categories/@id:[0-9]+', [CategoryController::class, 'update']);
-    $router->post('/admin/categories/@id:[0-9]+/delete', [CategoryController::class, 'delete']);
 }, $allow('categories.manage'));
+
+$router->group('', function (Router $router) {
+    $router->get('/admin/categories/@id:[0-9]+/delete', [CategoryController::class, 'confirmDelete']);
+    $router->post('/admin/categories/@id:[0-9]+/delete', [CategoryController::class, 'delete']);
+}, $allow('categories.delete'));
 
 $router->group('', function (Router $router) {
     $router->get('/products/create', [ProductController::class, 'create']);

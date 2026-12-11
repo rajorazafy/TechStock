@@ -8,9 +8,44 @@
             </li>
         <?php endforeach; ?>
     </ul>
-    <p>Chiffre d’affaires payé sur les 30 derniers jours :
+    <p>Commandes créées aujourd'hui : <strong><?= (int) $todayOrderCount ?></strong></p>
+
+    <form method="get" action="<?= htmlspecialchars($base_url, ENT_QUOTES, 'UTF-8') ?>admin/dashboard"
+        class="filter-form">
+        <label for="dashboard-period">Période du chiffre d'affaires</label>
+        <select id="dashboard-period" name="period">
+            <?php foreach ($periodOptions as $days): ?>
+                <option value="<?= (int) $days ?>" <?= $period === $days ? 'selected' : '' ?>>
+                    <?= (int) $days ?> jours
+                </option>
+            <?php endforeach; ?>
+        </select>
+        <button type="submit">Appliquer</button>
+    </form>
+
+    <p>Chiffre d’affaires des commandes payées créées sur <?= (int) $period ?> jours :
         <strong><?= number_format($revenue, 0, ',', ' ') ?> Ar</strong>
     </p>
+
+    <h2>Évolution quotidienne des ventes</h2>
+    <p>Les barres montrent le chiffre d'affaires par date de création (<?= htmlspecialchars($chartTimezoneLabel, ENT_QUOTES, 'UTF-8') ?>).</p>
+    <?php if ($revenue === 0): ?>
+        <p role="status">Aucune commande payée sur cette période.</p>
+    <?php else: ?>
+        <div class="revenue-chart" role="list" aria-label="Chiffre d'affaires quotidien">
+            <?php foreach ($dailyRevenue as $day): ?>
+                <div class="revenue-chart-row" role="listitem">
+                    <time datetime="<?= htmlspecialchars($day['date'], ENT_QUOTES, 'UTF-8') ?>">
+                        <?= htmlspecialchars($day['date'], ENT_QUOTES, 'UTF-8') ?>
+                    </time>
+                    <div class="revenue-chart-track" aria-hidden="true">
+                        <span class="revenue-chart-bar" style="width: <?= (int) $day['barWidth'] ?>%"></span>
+                    </div>
+                    <strong><?= number_format((int) $day['total'], 0, ',', ' ') ?> Ar</strong>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 
     <h2>Stock faible (5 unités ou moins)</h2>
     <?php if ($lowStock === []): ?>

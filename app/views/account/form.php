@@ -9,7 +9,10 @@
         <?php if (isset($errors['name'])): ?><p class="form-error"><?= $e($errors['name']) ?></p><?php endif; ?>
 
         <label for="email">Adresse e-mail</label>
-        <input id="email" type="email" value="<?= $e($values['email'] ?? '') ?>" disabled>
+        <input id="email" name="email" type="email" maxlength="254" required
+            value="<?= $e($values['email'] ?? '') ?>">
+        <?php if (isset($errors['email'])): ?><p class="form-error" role="alert"><?= $e($errors['email']) ?></p><?php endif; ?>
+        <p>Pour modifier l’adresse e-mail, saisissez aussi votre mot de passe actuel.</p>
 
         <label for="phone">Téléphone</label>
         <input id="phone" name="phone" type="tel" maxlength="16" required value="<?= $e($values['phone'] ?? '') ?>">

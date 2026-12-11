@@ -134,6 +134,18 @@ class CategoryController
         $this->redirectWith('success', 'Catégorie supprimée.', 'admin/categories');
     }
 
+    public function confirmDelete(string $id): void
+    {
+        $category = $this->categories->find((int) $id);
+        if ($category === null) {
+            $this->app->notFound();
+            return;
+        }
+
+        $this->app->render('categories/delete', ['category' => $category], 'body');
+        $this->app->render('layout', ['title' => 'Supprimer une catégorie']);
+    }
+
     private function readName(): string
     {
         $name = $_POST['name'] ?? '';

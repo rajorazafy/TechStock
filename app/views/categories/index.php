@@ -1,4 +1,5 @@
 <?php $e = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); ?>
+<?php $canDelete = ($auth_role ?? '') === 'admin'; ?>
 <p class="breadcrumb"><a href="<?= $e($base_url) ?>">Accueil</a> / Catégories</p>
 <section class="card">
     <h1>Catégories</h1>
@@ -18,12 +19,11 @@
                                 <a href="<?= $e($base_url) ?>admin/categories/<?= (int) $category['id'] ?>/edit">
                                     Modifier
                                 </a>
-                                <form method="post"
-                                    action="<?= $e($base_url) ?>admin/categories/<?= (int) $category['id'] ?>/delete"
-                                    class="inline-form">
-                                    <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
-                                    <button type="submit" class="danger">Supprimer</button>
-                                </form>
+                                <?php if ($canDelete): ?>
+                                    <a class="danger-link" href="<?= $e($base_url) ?>admin/categories/<?= (int) $category['id'] ?>/delete">
+                                        Supprimer
+                                    </a>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>

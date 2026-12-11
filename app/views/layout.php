@@ -34,6 +34,9 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
                 <?php if (in_array($auth_role, $permissions['accounts.manage'], true)): ?>
                     <a href="<?= $e($base_url) ?>admin/users">Comptes</a>
                 <?php endif; ?>
+                <?php if (in_array($auth_role, $permissions['archive.manage'], true)): ?>
+                    <a href="<?= $e($base_url) ?>admin/archive">Archives</a>
+                <?php endif; ?>
                 <?php if (in_array($auth_role ?? '', $permissions['dashboard.view'], true)): ?>
                     <a href="<?= $e($base_url) ?>admin/dashboard">Back-office</a>
                 <?php endif; ?>

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use flight\Engine;
 use flight\database\SimplePdo;
 
@@ -25,18 +27,78 @@ class AdminDashboardController
 
     public function index(): void
     {
+        $periodValue = filter_var($_GET['period'] ?? '30', FILTER_VALIDATE_INT);
+        $period = in_array($periodValue, [7, 30, 90], true) ? $periodValue : 30;
+        $timezone = new DateTimeZone(date_default_timezone_get());
+        $utc = new DateTimeZone('UTC');
+        $today = new DateTimeImmutable('today', $timezone);
+        $periodStart = $today->modify('-' . ($period - 1) . ' days');
+        $periodEnd = $today->modify('+1 day');
+        $todayStartUtc = $today->setTimezone($utc)->format('Y-m-d H:i:s');
+        $todayEndUtc = $periodEnd->setTimezone($utc)->format('Y-m-d H:i:s');
+        $periodStartUtc = $periodStart->setTimezone($utc)->format('Y-m-d H:i:s');
+        $periodEndUtc = $periodEnd->setTimezone($utc)->format('Y-m-d H:i:s');
+        $offsets = [];
+        for ($day = $periodStart; $day < $periodEnd; $day = $day->modify('+1 day')) {
+            $offsets[$day->format('P')] = true;
+        }
+        $chartUsesLocalTimezone = count($offsets) === 1;
+        $chartOffset = $chartUsesLocalTimezone ? (string) array_key_first($offsets) : '+00:00';
+
         $statusCounts = array_fill_keys(['pending', 'paid', 'cancelled'], 0);
         foreach ($this->db->fetchAll('SELECT status, COUNT(*) AS total FROM orders GROUP BY status') as $row) {
             $statusCounts[(string) $row['status']] = (int) $row['total'];
         }
 
+        $todayOrders = $this->db->fetchRow(
+            'SELECT COUNT(*) AS total FROM orders WHERE created_at >= ? AND created_at < ?',
+            [$todayStartUtc, $todayEndUtc]
+        );
         $revenue = $this->db->fetchRow(
             "SELECT COALESCE(SUM(ol.quantity * ol.unit_price), 0) AS total
              FROM orders o
              JOIN order_lines ol ON ol.order_id = o.id
              WHERE o.status = 'paid'
-               AND o.created_at >= datetime('now', '-30 days')"
+               AND o.created_at >= ? AND o.created_at < ?",
+            [$periodStartUtc, $periodEndUtc]
         );
+        $dailyRows = $this->db->fetchAll(
+            "SELECT date(o.created_at, ?) AS day, SUM(ol.quantity * ol.unit_price) AS total
+             FROM orders o
+             JOIN order_lines ol ON ol.order_id = o.id
+             WHERE o.status = 'paid'
+               AND o.created_at >= ? AND o.created_at < ?
+             GROUP BY date(o.created_at, ?)
+             ORDER BY day",
+            [$chartOffset, $periodStartUtc, $periodEndUtc, $chartOffset]
+        );
+        $dailyTotals = [];
+        foreach ($dailyRows as $row) {
+            $dailyTotals[(string) $row['day']] = (int) $row['total'];
+        }
+        if ($chartUsesLocalTimezone) {
+            $chartStart = new DateTimeImmutable($periodStart->format('Y-m-d'), $timezone);
+            $chartEnd = new DateTimeImmutable($periodEnd->format('Y-m-d'), $timezone);
+        } else {
+            $chartStart = (new DateTimeImmutable($periodStartUtc, $utc))->setTime(0, 0);
+            $chartEnd = (new DateTimeImmutable($periodEndUtc, $utc))->setTime(0, 0);
+            if ($chartEnd->format('Y-m-d H:i:s') < $periodEndUtc) {
+                $chartEnd = $chartEnd->modify('+1 day');
+            }
+        }
+        $dailyRevenue = [];
+        for ($day = $chartStart; $day < $chartEnd; $day = $day->modify('+1 day')) {
+            $date = $day->format('Y-m-d');
+            $dailyRevenue[] = ['date' => $date, 'total' => $dailyTotals[$date] ?? 0];
+        }
+        $maximumDailyRevenue = max(array_column($dailyRevenue, 'total') ?: [0]);
+        foreach ($dailyRevenue as &$day) {
+            $day['barWidth'] = $maximumDailyRevenue > 0
+                ? (int) round($day['total'] / $maximumDailyRevenue * 100)
+                : 0;
+        }
+        unset($day);
+
         $lowStock = $this->db->fetchAll(
             'SELECT name, stock FROM products
              WHERE deleted_at IS NULL AND stock <= 5
@@ -55,7 +117,12 @@ class AdminDashboardController
         $this->app->render('admin/dashboard', [
             'statusCounts' => $statusCounts,
             'statusLabels' => ['pending' => 'En attente', 'paid' => 'Payée', 'cancelled' => 'Annulée'],
+            'todayOrderCount' => (int) $todayOrders['total'],
+            'period' => $period,
+            'periodOptions' => [7, 30, 90],
             'revenue' => (int) $revenue['total'],
+            'dailyRevenue' => $dailyRevenue,
+            'chartTimezoneLabel' => $chartUsesLocalTimezone ? date_default_timezone_get() : 'UTC',
             'lowStock' => $lowStock,
             'recentOrders' => $recentOrders,
         ], 'body');

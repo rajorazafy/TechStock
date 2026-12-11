@@ -14,7 +14,7 @@ Structure inspirée du squelette officiel [flightphp/skeleton](https://github.co
 composer install
 cp .env.example .env      # si le fichier .env n'existe pas encore
 composer db:init          # crée database/techstock.sqlite (schema.sql + seed.sql)
-composer test             # vérifie les règles de stock et de statut des commandes
+composer test             # vérifie le stock, le tableau de bord et les archives
 composer start            # http://localhost:8000
 ```
 
@@ -44,8 +44,10 @@ techstock/
 |   |-- cache/              # cache (non versionné)
 |   `-- log/                # journaux (non versionnés)
 |-- database/               # schema.sql, seed.sql, base SQLite (non versionnée)
-|-- docs/                   # modèle de données
+|-- docs/                   # modèle de données, maquettes et charte visuelle
 |-- scripts/                # init_db.php, apply_schema.php
 |-- .env.example            # variables d'environnement
 `-- composer.json
 ```
+
+Le modèle de données et les croquis d'interface sont documentés dans [`docs/modele-donnees.md`](docs/modele-donnees.md) et [`docs/maquettes-et-charte.md`](docs/maquettes-et-charte.md). Les captures de rendu sur téléphone et les retours d'un utilisateur externe ne sont pas encore consignés.
