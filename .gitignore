@@ -6,5 +6,6 @@
 !/app/cache/.gitkeep
 /app/log/*
 !/app/log/.gitkeep
+/storage/mail-outbox/
 PLAN_IMPLEMENTATION.md
 PLAN_IMPLEMENTATION_TECHSTOCK_NIVEAU_3.md

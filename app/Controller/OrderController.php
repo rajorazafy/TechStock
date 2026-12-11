@@ -471,7 +471,8 @@ class OrderController
                 (int) $this->session->get('user_id'),
                 'order.status_changed',
                 'order',
-                $orderId
+                $orderId,
+                ['status_from' => (string) $order['status'], 'status_to' => $newStatus]
             );
             $this->db->commit();
         } catch (Throwable $exception) {

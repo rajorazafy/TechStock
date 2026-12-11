@@ -19,7 +19,9 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
             <?php if (!empty($auth_user_id)): ?>
                 <span>Rôle : <?= $e($auth_role ?? '') ?></span>
                 <?php if (($auth_role ?? '') === 'user'): ?>
-                    <a href="<?= $e($base_url) ?>cart">Panier</a>
+                    <?php if (!empty($auth_email_verified)): ?>
+                        <a href="<?= $e($base_url) ?>cart">Panier</a>
+                    <?php endif; ?>
                     <a href="<?= $e($base_url) ?>account">Mon profil</a>
                 <?php endif; ?>
                 <?php if (in_array($auth_role, $permissions['customers.view'], true)): ?>
@@ -28,7 +30,8 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
                 <?php if (in_array($auth_role, $permissions['categories.manage'], true)): ?>
                     <a href="<?= $e($base_url) ?>admin/categories">Catégories</a>
                 <?php endif; ?>
-                <?php if (in_array($auth_role, $permissions['orders.access'], true)): ?>
+                <?php if (in_array($auth_role, $permissions['orders.access'], true)
+                    && (($auth_role ?? '') !== 'user' || !empty($auth_email_verified))): ?>
                     <a href="<?= $e($base_url) ?>orders">Commandes</a>
                 <?php endif; ?>
                 <?php if (in_array($auth_role, $permissions['accounts.manage'], true)): ?>
@@ -39,6 +42,9 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
                 <?php endif; ?>
                 <?php if (in_array($auth_role ?? '', $permissions['dashboard.view'], true)): ?>
                     <a href="<?= $e($base_url) ?>admin/dashboard">Back-office</a>
+                <?php endif; ?>
+                <?php if (in_array($auth_role ?? '', $permissions['audit.view'], true)): ?>
+                    <a href="<?= $e($base_url) ?>admin/journal">Journal</a>
                 <?php endif; ?>
                 <form method="post" action="<?= $e($base_url) ?>logout" class="logout-form">
                     <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">

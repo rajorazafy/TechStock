@@ -14,6 +14,7 @@ return [
     'accounts.manage'  => ['admin'], // liste, activation, désactivation
     'accounts.role'    => ['admin'], // changement de rôle
     'archive.manage'   => ['admin'], // consultation et suppression définitive des archives
+    'audit.view'       => ['admin'],
     'categories.delete' => ['admin'],
     'dashboard.view'   => ['manager', 'admin'],
     'products.manage'   => ['manager', 'admin'],

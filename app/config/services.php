@@ -103,6 +103,7 @@ if (!is_string($csrfToken) || strlen($csrfToken) !== 64) {
 }
 $app->view()->set('auth_user_id', $session->get('user_id'));
 $app->view()->set('auth_role', $session->get('role'));
+$app->view()->set('auth_email_verified', $session->get('email_verified') === true);
 $app->view()->set('auth_csrf_token', $csrfToken);
 
 // ---------------------------------------------------------------------------

@@ -9,9 +9,13 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user','manager','admin')),
     is_active     INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0,1)),
+    email_verified_at TEXT,
+    pending_email TEXT COLLATE NOCASE,
     token_version INTEGER NOT NULL DEFAULT 0,
     created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE UNIQUE INDEX IF NOT EXISTS ux_users_pending_email
+    ON users(pending_email) WHERE pending_email IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS auth_login_attempts (
     identifier_hash   TEXT PRIMARY KEY,
@@ -77,6 +81,7 @@ CREATE TABLE IF NOT EXISTS password_resets (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     token_hash TEXT NOT NULL UNIQUE,
     expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     used_at    TEXT
 );
 
@@ -86,7 +91,27 @@ CREATE TABLE IF NOT EXISTS audit_log (
     action     TEXT NOT NULL,
     entity     TEXT NOT NULL,
     entity_id  INTEGER,
+    details    TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    purpose    TEXT NOT NULL CHECK (purpose IN ('verify', 'change')),
+    email      TEXT NOT NULL COLLATE NOCASE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    used_at    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS auth_action_limits (
+    action          TEXT NOT NULL,
+    identifier_hash TEXT NOT NULL,
+    attempt_count   INTEGER NOT NULL CHECK (attempt_count > 0),
+    window_started_at INTEGER NOT NULL,
+    PRIMARY KEY (action, identifier_hash)
 );
 
 CREATE INDEX IF NOT EXISTS ix_orders_customer ON orders(customer_id);
@@ -95,8 +120,16 @@ CREATE INDEX IF NOT EXISTS ix_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS ix_orders_user_created ON orders(user_id, created_at);
 CREATE INDEX IF NOT EXISTS ix_password_resets_user
     ON password_resets(user_id, used_at);
+CREATE INDEX IF NOT EXISTS ix_email_verification_tokens_user
+    ON email_verification_tokens(user_id, purpose, used_at);
 CREATE INDEX IF NOT EXISTS ix_auth_login_attempts_window
     ON auth_login_attempts(window_started_at);
+CREATE INDEX IF NOT EXISTS ix_audit_log_created
+    ON audit_log(created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_audit_log_action_created
+    ON audit_log(action, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_audit_log_user_created
+    ON audit_log(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_products_category ON products(category_id);
 CREATE INDEX IF NOT EXISTS ix_products_name ON products(name);
 CREATE INDEX IF NOT EXISTS ix_products_name_nocase ON products(name COLLATE NOCASE);

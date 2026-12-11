@@ -57,6 +57,7 @@ foreach ($accounts as [$name, $email, $role]) {
         'password_hash' => password_hash('demo1234', PASSWORD_DEFAULT),
         'role' => $role,
         'is_active' => 1,
+        'email_verified_at' => gmdate('Y-m-d H:i:s'),
     ]);
 }
 

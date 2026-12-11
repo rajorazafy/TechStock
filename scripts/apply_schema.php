@@ -126,7 +126,51 @@ if ($existingCustomerTable !== null) {
     }
 }
 
+$existingUserTable = $db->fetchRow(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'"
+);
+if ($existingUserTable !== null) {
+    $userColumns = $db->fetchAll('PRAGMA table_info(users)');
+    $userColumnNames = array_column($userColumns, 'name');
+    if (!in_array('email_verified_at', $userColumnNames, true)) {
+        $db->exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT');
+    }
+    if (!in_array('pending_email', $userColumnNames, true)) {
+        $db->exec('ALTER TABLE users ADD COLUMN pending_email TEXT COLLATE NOCASE');
+    }
+    $db->exec(
+        'CREATE UNIQUE INDEX IF NOT EXISTS ux_users_pending_email
+         ON users(pending_email) WHERE pending_email IS NOT NULL'
+    );
+}
+
+$existingResetTable = $db->fetchRow(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'password_resets'"
+);
+if ($existingResetTable !== null) {
+    $resetColumns = $db->fetchAll('PRAGMA table_info(password_resets)');
+    if (!in_array('created_at', array_column($resetColumns, 'name'), true)) {
+        $db->exec('ALTER TABLE password_resets ADD COLUMN created_at TEXT');
+        $db->exec('UPDATE password_resets SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL');
+    }
+}
+
+$existingAuditTable = $db->fetchRow(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'audit_log'"
+);
+if ($existingAuditTable !== null) {
+    $auditColumns = $db->fetchAll('PRAGMA table_info(audit_log)');
+    if (!in_array('details', array_column($auditColumns, 'name'), true)) {
+        $db->exec("ALTER TABLE audit_log ADD COLUMN details TEXT NOT NULL DEFAULT '{}'");
+    }
+}
+
 $db->exec($schema);
+$db->exec(
+    "UPDATE users SET email_verified_at = CURRENT_TIMESTAMP
+     WHERE email IN ('admin@techstock.test', 'manager@techstock.test', 'user@techstock.test')
+       AND email_verified_at IS NULL"
+);
 
 $productColumns = $db->fetchAll('PRAGMA table_info(products)');
 $columnNames = array_column($productColumns, 'name');

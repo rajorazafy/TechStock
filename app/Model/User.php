@@ -66,6 +66,10 @@ class User
     {
         $this->db->beginTransaction();
         try {
+            $current = $this->db->fetchRow('SELECT role FROM users WHERE id = ?', [$id]);
+            if ($current === null) {
+                throw new RuntimeException('Compte introuvable.');
+            }
             if ($role !== 'admin') {
                 $this->preserveActiveAdministrator($id);
             }
@@ -73,7 +77,13 @@ class User
                 'UPDATE users SET role = ?, token_version = token_version + 1 WHERE id = ?',
                 [$role, $id]
             );
-            $this->auditLog->record($actorId, 'user.role_changed', 'user', $id);
+            $this->auditLog->record(
+                $actorId,
+                'user.role_changed',
+                'user',
+                $id,
+                ['role_from' => (string) $current['role'], 'role_to' => $role]
+            );
             $this->db->commit();
         } catch (Throwable $exception) {
             if ($this->db->inTransaction()) {

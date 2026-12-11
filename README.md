@@ -14,7 +14,7 @@ Structure inspirée du squelette officiel [flightphp/skeleton](https://github.co
 composer install
 cp .env.example .env      # si le fichier .env n'existe pas encore
 composer db:init          # crée database/techstock.sqlite (schema.sql + seed.sql)
-composer test             # vérifie le stock, le tableau de bord et les archives
+composer test             # vérifie stock, tableaux de bord, sécurité des comptes et migration
 composer start            # http://localhost:8000
 ```
 
@@ -22,7 +22,7 @@ Pour appliquer les ajouts idempotents de `database/schema.sql` à une base exist
 
 `composer db:init` supprime la base existante avant de la recréer. Pour appliquer des ajouts (colonnes, tables, index ou triggers) sans supprimer la base, utiliser `composer db:schema`.
 
-Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`. Les comptes de démonstration sont actifs. Les comptes créés par inscription doivent être activés par un administrateur dans « Comptes ».
+Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`. Les comptes de démonstration sont actifs et vérifiés. Les comptes créés par inscription doivent confirmer leur adresse et être activés par un administrateur dans « Comptes ». En développement, les courriels simulés contenant les liens sont écrits dans `storage/mail-outbox/` (fichiers locaux ignorés par Git). En production, renseigner `APP_URL` et configurer l'envoi PHP `mail()`.
 
 L’inscription crée dans une même transaction un compte client inactif et sa fiche client (un numéro de téléphone est requis). Une fois activé, le client peut modifier son profil, ajouter des produits au panier, passer une commande et consulter son historique. Le panier est conservé dans la session ; une commande réserve le stock dès sa création. Les statuts sont `pending` (en attente), `paid` (payée) et `cancelled` (annulée). L’annulation restitue le stock.
 

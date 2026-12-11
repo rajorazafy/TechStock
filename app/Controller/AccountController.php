@@ -55,10 +55,17 @@ class AccountController
             $this->app->notFound();
             return;
         }
+        if ($account['email_verified_at'] === null) {
+            $this->session->set('flash', [
+                'type' => 'error',
+                'message' => 'Confirmez votre adresse e-mail avant de modifier les informations du profil.',
+            ]);
+            $this->app->redirect($this->config->baseUrl() . 'account');
+            return;
+        }
 
         $values = [
             'name' => trim($this->postValue('name')),
-            'email' => strtolower(trim($this->postValue('email'))),
             'phone' => str_replace(' ', '', trim($this->postValue('phone'))),
             'address' => trim($this->postValue('address')),
         ];
@@ -72,22 +79,11 @@ class AccountController
         if (!preg_match('/\A.{0,200}\z/su', $values['address'])) {
             $errors['address'] = 'L’adresse est limitée à 200 caractères.';
         }
-        if (strlen($values['email']) > 254 || filter_var($values['email'], FILTER_VALIDATE_EMAIL) === false) {
-            $errors['email'] = 'Saisissez une adresse e-mail valide.';
-        }
-        $emailChanged = $values['email'] !== strtolower((string) $account['email']);
-        if ($emailChanged && $this->db->fetchRow(
-            'SELECT id FROM users WHERE email = ? AND id <> ?',
-            [$values['email'], (int) $this->session->get('user_id')]
-        ) !== null) {
-            $errors['email'] = 'Cette adresse e-mail est déjà utilisée.';
-        }
-
         $currentPassword = $this->postValue('current_password');
         $newPassword = $this->postValue('new_password');
         $confirmation = $this->postValue('password_confirmation');
         $passwordChanged = $newPassword !== '';
-        if ($passwordChanged || $emailChanged) {
+        if ($passwordChanged) {
             if (!password_verify($currentPassword, (string) $account['password_hash'])) {
                 $errors['current_password'] = 'Le mot de passe actuel est incorrect.';
             }
@@ -125,33 +121,18 @@ class AccountController
                 }
                 $this->db->runQuery(
                     'UPDATE users
-                     SET name = ?, email = ?, password_hash = ?, token_version = token_version + 1
+                     SET name = ?, password_hash = ?, token_version = token_version + 1
                      WHERE id = ?',
-                    [$values['name'], $values['email'], $passwordHash, $userId]
-                );
-            } elseif ($emailChanged) {
-                $this->db->runQuery(
-                    'UPDATE users SET name = ?, email = ?, token_version = token_version + 1 WHERE id = ?',
-                    [$values['name'], $values['email'], $userId]
+                    [$values['name'], $passwordHash, $userId]
                 );
             } else {
                 $this->db->runQuery('UPDATE users SET name = ? WHERE id = ?', [$values['name'], $userId]);
-            }
-            if ($emailChanged) {
-                $this->auditLog->record($userId, 'account.email_changed', 'user', $userId);
             }
             $this->auditLog->record($userId, 'account.updated', 'customer', $customerId);
             $this->db->commit();
         } catch (PDOException $exception) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
-            }
-            if (strpos($exception->getMessage(), 'UNIQUE constraint failed: users.email') !== false) {
-                $this->form(
-                    array_merge($account, $values),
-                    ['email' => 'Cette adresse e-mail est déjà utilisée.']
-                );
-                return;
             }
             if (strpos($exception->getMessage(), 'UNIQUE constraint failed: customers.phone') !== false) {
                 $this->form(
@@ -168,7 +149,7 @@ class AccountController
             throw $exception;
         }
 
-        if ($passwordChanged || $emailChanged) {
+        if ($passwordChanged) {
             $this->session->set('token_version', (int) $account['token_version'] + 1);
             $this->session->regenerate(true);
             $this->session->set('csrf_token', bin2hex(random_bytes(32)));
@@ -180,7 +161,8 @@ class AccountController
     private function account()
     {
         return $this->db->fetchRow(
-            'SELECT u.name, u.email, u.password_hash, u.token_version,
+            'SELECT u.name, u.email, u.email_verified_at, u.pending_email,
+                    u.password_hash, u.token_version,
                     c.id AS customer_id, c.phone, c.address
              FROM users u
              JOIN customers c ON c.user_id = u.id AND c.deleted_at IS NULL

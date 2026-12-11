@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\AuditLog;
 use App\Utils\Config;
 use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
 use PDOException;
+use Throwable;
 
 /**
  * Clients : liste, détail, création, modification, suppression logique.
@@ -28,15 +30,24 @@ class CustomerController
     /** @var Session */
     private $session;
 
+    /** @var AuditLog */
+    private $auditLog;
+
     /**
      * @param Engine<object> $app
      */
-    public function __construct(Engine $app, Config $config, SimplePdo $db, Session $session)
-    {
+    public function __construct(
+        Engine $app,
+        Config $config,
+        SimplePdo $db,
+        Session $session,
+        AuditLog $auditLog
+    ) {
         $this->app = $app;
         $this->config = $config;
         $this->db = $db;
         $this->session = $session;
+        $this->auditLog = $auditLog;
     }
 
     /** Liste paginée côté serveur. */
@@ -169,12 +180,23 @@ class CustomerController
             return;
         }
 
+        $this->db->beginTransaction();
         try {
             $this->db->runQuery(
                 'UPDATE customers SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?',
                 [$customerId]
             );
+            $this->auditLog->record(
+                (int) $this->session->get('user_id'),
+                'customer.archived',
+                'customer',
+                $customerId
+            );
+            $this->db->commit();
         } catch (PDOException $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             // Message levé par le trigger customer_soft_delete
             if (strpos($exception->getMessage(), 'commande en cours') === false) {
                 throw $exception;
@@ -185,6 +207,11 @@ class CustomerController
                 'customers/' . $customerId
             );
             return;
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
         }
 
         $this->redirectWith('success', 'Client supprimé.', 'customers');

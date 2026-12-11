@@ -5,6 +5,7 @@ return [
         'env' => 'development',
         'debug' => true,
         'base_url' => '/',
+        'public_url' => '',
         'timezone' => 'Indian/Antananarivo',
     ],
     'database' => [

@@ -20,8 +20,11 @@ use App\Controller\UserController;
 use App\Controller\CartController;
 use App\Controller\AccountController;
 use App\Controller\AdminArchiveController;
+use App\Controller\AdminAuditLogController;
+use App\Controller\EmailVerificationController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Middleware\EmailVerifiedMiddleware;
 use App\Middleware\RoleMiddleware;
 use App\Middleware\SecurityHeadersMiddleware;
 use flight\net\Router;
@@ -39,7 +42,10 @@ $router->group('', function (Router $router) {
     $router->get('/forgot-password', [AuthController::class, 'showForgotPassword']);
     $router->post('/forgot-password', [AuthController::class, 'requestPasswordReset']);
     $router->get('/reset-password', [AuthController::class, 'showResetPassword']);
+    $router->get('/reset-password/@token:[a-f0-9]+', [AuthController::class, 'showResetPassword']);
     $router->post('/reset-password', [AuthController::class, 'resetPassword']);
+    $router->get('/verify-email/@token:[a-f0-9]+', [EmailVerificationController::class, 'verify']);
+    $router->post('/verification/resend', [EmailVerificationController::class, 'resend']);
     $router->get('/admin/login', [AuthController::class, 'showAdminLogin']);
     $router->post('/admin/login', [AuthController::class, 'adminLogin']);
 
@@ -52,6 +58,15 @@ $router->group('', function (Router $router) {
 $router->group('', function (Router $router) {
     $router->get('/account', [AccountController::class, 'show']);
     $router->post('/account', [AccountController::class, 'update']);
+    $router->post('/profile/email', [EmailVerificationController::class, 'requestChange']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class,
+    new RoleMiddleware($app, $session, ['user']),
+    CsrfMiddleware::class,
+]);
+
+$router->group('', function (Router $router) {
     $router->get('/cart', [CartController::class, 'index']);
     $router->get('/checkout', [CartController::class, 'checkout']);
     $router->post('/cart/add', [CartController::class, 'add']);
@@ -61,6 +76,7 @@ $router->group('', function (Router $router) {
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class,
     new RoleMiddleware($app, $session, ['user']),
+    EmailVerifiedMiddleware::class,
     CsrfMiddleware::class,
 ]);
 
@@ -84,6 +100,11 @@ $allow = static function (string $permission) use ($app, $session, $permissions)
 $router->group('', function (Router $router) {
     $router->get('/admin/dashboard', [AdminDashboardController::class, 'index']);
 }, $allow('dashboard.view'));
+
+$router->group('', function (Router $router) {
+    $router->get('/admin/journal', [AdminAuditLogController::class, 'index']);
+    $router->get('/admin/journal/@id:[0-9]+', [AdminAuditLogController::class, 'show']);
+}, $allow('audit.view'));
 
 $router->group('', function (Router $router) {
     $router->get('/admin/archive', [AdminArchiveController::class, 'index']);
@@ -154,4 +175,4 @@ $router->group('', function (Router $router) {
     $router->get('/orders/@id:[0-9]+/edit', [OrderController::class, 'edit']);
     $router->post('/orders/@id:[0-9]+', [OrderController::class, 'update']);
     $router->post('/orders/@id:[0-9]+/status', [OrderController::class, 'changeStatus']);
-}, $allow('orders.access'));
+}, array_merge($allow('orders.access'), [EmailVerifiedMiddleware::class]));

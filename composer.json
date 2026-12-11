@@ -31,7 +31,9 @@
         "test": [
             "@php tests/order_stock.php",
             "@php tests/dashboard_metrics.php",
-            "@php tests/archive_delete.php"
+            "@php tests/archive_delete.php",
+            "@php tests/account_security.php",
+            "@php tests/schema_migration.php"
         ],
         "post-create-project-cmd": [
             "@php -r \"if (!file_exists('app/config/config.php')) { copy('app/config/config_sample.php', 'app/config/config.php'); }\"",

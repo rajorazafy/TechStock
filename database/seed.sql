@@ -2,13 +2,14 @@ PRAGMA foreign_keys = ON;
 BEGIN IMMEDIATE;
 
 -- Compte admin de démonstration, mot de passe : demo1234.
-INSERT OR IGNORE INTO users (name, email, password_hash, role, is_active)
+INSERT OR IGNORE INTO users (name, email, password_hash, role, is_active, email_verified_at)
 VALUES (
     'Administrateur',
     'admin@techstock.test',
     '$2y$12$r5OYETn2ao.P/LurCU8wp./6SWDm2GtxB3YF8LtzzOb928y4B98x6',
     'admin',
-    1
+    1,
+    CURRENT_TIMESTAMP
 );
 
 INSERT OR IGNORE INTO categories (name) VALUES

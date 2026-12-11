@@ -53,7 +53,7 @@ class AuthMiddleware
         }
 
         $user = $this->db->fetchRow(
-            'SELECT u.role, u.is_active, u.token_version, c.id AS customer_id
+            'SELECT u.role, u.is_active, u.token_version, u.email_verified_at, c.id AS customer_id
              FROM users u
              LEFT JOIN customers c ON c.user_id = u.id AND c.deleted_at IS NULL
              WHERE u.id = ?',
@@ -74,6 +74,7 @@ class AuthMiddleware
             return $this->rejectSession();
         }
 
+        $this->session->set('email_verified', $user['email_verified_at'] !== null);
         return true;
     }
 

@@ -6,10 +6,6 @@
         <p class="form-notice" role="status"><?= $e($notice) ?></p>
     <?php endif; ?>
 
-    <?php if (isset($reset_url) && is_string($reset_url) && $reset_url !== ''): ?>
-        <p><a href="<?= $e($reset_url) ?>">Réinitialiser mon mot de passe</a></p>
-    <?php endif; ?>
-
     <form method="post" action="<?= $e($base_url) ?>forgot-password" class="auth-form">
         <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
 

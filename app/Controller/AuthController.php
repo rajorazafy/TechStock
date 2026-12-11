@@ -6,14 +6,14 @@ namespace App\Controller;
 
 use App\Model\Customer;
 use App\Model\AuditLog;
+use App\Model\EmailVerificationService;
+use App\Model\PasswordResetService;
 use App\Utils\Config;
 use App\Utils\LoginRateLimiter;
 use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
-use flight\util\Collection;
 use PDOException;
-use RuntimeException;
 use Throwable;
 
 class AuthController
@@ -39,6 +39,12 @@ class AuthController
     /** @var LoginRateLimiter */
     private $loginRateLimiter;
 
+    /** @var PasswordResetService */
+    private $passwordResets;
+
+    /** @var EmailVerificationService */
+    private $emailVerifications;
+
     /**
      * @param Engine<object> $app
      */
@@ -49,7 +55,9 @@ class AuthController
         Customer $customers,
         AuditLog $auditLog,
         Session $session,
-        LoginRateLimiter $loginRateLimiter
+        LoginRateLimiter $loginRateLimiter,
+        PasswordResetService $passwordResets,
+        EmailVerificationService $emailVerifications
     ) {
         $this->app = $app;
         $this->config = $config;
@@ -58,6 +66,8 @@ class AuthController
         $this->auditLog = $auditLog;
         $this->session = $session;
         $this->loginRateLimiter = $loginRateLimiter;
+        $this->passwordResets = $passwordResets;
+        $this->emailVerifications = $emailVerifications;
     }
 
     public function showRegister(): void
@@ -87,6 +97,12 @@ class AuthController
         if (!preg_match('/\A\+?[0-9]{7,15}\z/', $phone)) {
             $errors['phone'] = 'Le téléphone doit contenir de 7 à 15 chiffres.';
         }
+        if ($email !== '' && $this->db->fetchRow(
+            'SELECT id FROM users WHERE email = ? OR pending_email = ?',
+            [$email, $email]
+        ) !== null) {
+            $errors['email'] = 'Cette adresse e-mail est déjà utilisée ou en attente de confirmation.';
+        }
         if (strlen($password) < 8 || strlen($password) > 4096) {
             $errors['password'] = 'Le mot de passe doit contenir au moins 8 caractères.';
         }
@@ -111,6 +127,7 @@ class AuthController
             $userId = (int) $this->db->lastInsertId();
             $this->customers->createForUser($userId, $name, $phone);
             $this->auditLog->record($userId, 'user.registered', 'user', $userId);
+            $verificationToken = $this->emailVerifications->createToken($userId, $email, 'verify');
             $this->db->commit();
         } catch (Throwable $exception) {
             if ($this->db->inTransaction()) {
@@ -119,6 +136,9 @@ class AuthController
             if ($exception instanceof PDOException
                 && strpos($exception->getMessage(), 'UNIQUE constraint failed: users.email') !== false) {
                 $errors = ['email' => 'Cette adresse e-mail est déjà utilisée.'];
+            } elseif ($exception instanceof PDOException
+                && strpos($exception->getMessage(), 'UNIQUE constraint failed: users.pending_email') !== false) {
+                $errors = ['email' => 'Cette adresse e-mail est déjà en attente de confirmation.'];
             } elseif ($exception instanceof PDOException
                 && strpos($exception->getMessage(), 'UNIQUE constraint failed: customers.phone') !== false) {
                 $errors = ['phone' => 'Ce téléphone appartient déjà à un autre client.'];
@@ -129,9 +149,10 @@ class AuthController
             return;
         }
 
+        $this->emailVerifications->deliver($email, 'verify', $verificationToken);
         $this->session->set(
             'auth_notice',
-            'Votre compte a été créé. Un administrateur doit l’activer avant votre première connexion.'
+            'Votre compte a été créé. Confirmez votre adresse e-mail et attendez son activation par un administrateur.'
         );
         $this->redirect('login');
     }
@@ -157,65 +178,24 @@ class AuthController
         $this->render('auth/forgot_password', 'Mot de passe oublié', [
             'notice' => null,
             'email' => '',
-            'reset_url' => null,
         ]);
     }
 
     public function requestPasswordReset(): void
     {
-        $email = strtolower(trim($this->postValue('email')));
-        $resetUrl = null;
-        $developmentOnly = $this->canExposeResetLink();
-
-        if ($developmentOnly && filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
-            $user = $this->db->fetchRow('SELECT id FROM users WHERE email = ?', [$email]);
-            if ($user !== null) {
-                $token = bin2hex(random_bytes(32));
-                $this->db->beginTransaction();
-
-                try {
-                    $this->db->runQuery(
-                        'UPDATE password_resets
-                         SET used_at = CURRENT_TIMESTAMP
-                         WHERE user_id = ? AND used_at IS NULL',
-                        [(int) $user['id']]
-                    );
-                    $this->db->runQuery(
-                        'INSERT INTO password_resets (user_id, token_hash, expires_at)
-                         VALUES (?, ?, ?)',
-                        [
-                            (int) $user['id'],
-                            hash('sha256', $token),
-                            gmdate('Y-m-d H:i:s', time() + 3600),
-                        ]
-                    );
-                    $this->db->commit();
-                } catch (PDOException $exception) {
-                    if ($this->db->inTransaction()) {
-                        $this->db->rollBack();
-                    }
-                    throw $exception;
-                }
-
-                $resetUrl = $this->config->baseUrl()
-                    . 'reset-password?token=' . rawurlencode($token);
-            }
-        }
-
+        $email = $this->postValue('email');
+        $this->passwordResets->request($email, (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
         $this->setSensitiveResponseHeaders();
         $this->render('auth/forgot_password', 'Mot de passe oublié', [
-            'notice' => $developmentOnly
-                ? 'Aucun e-mail n’est envoyé. En développement, un lien apparaît ci-dessous si le compte existe.'
-                : 'La récupération par e-mail n’est pas configurée pour cet environnement.',
+            'notice' => 'Si cette adresse est associée à un compte, un lien de réinitialisation lui a été envoyé.',
             'email' => '',
-            'reset_url' => $resetUrl,
         ]);
     }
 
-    public function showResetPassword(): void
+    public function showResetPassword(string $pathToken = ''): void
     {
-        $token = $this->queryValue('token');
-        $isValid = $this->findValidReset($token) !== null;
+        $token = $pathToken !== '' ? $pathToken : $this->queryValue('token');
+        $isValid = $this->passwordResets->isValid($token);
         $this->setSensitiveResponseHeaders();
         if (!$isValid) {
             $this->app->response()->status(400);
@@ -231,8 +211,7 @@ class AuthController
     public function resetPassword(): void
     {
         $token = $this->postValue('token');
-        $reset = $this->findValidReset($token);
-        if ($reset === null) {
+        if (!$this->passwordResets->isValid($token)) {
             $this->renderInvalidResetLink();
             return;
         }
@@ -257,56 +236,9 @@ class AuthController
             return;
         }
 
-        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-        if ($passwordHash === false) {
-            throw new RuntimeException('Le hachage du mot de passe a échoué.');
-        }
-
-        $this->db->beginTransaction();
-        try {
-            $reset = $this->findValidReset($token);
-            if ($reset === null) {
-                $this->db->rollBack();
-                $this->renderInvalidResetLink();
-                return;
-            }
-
-            $statement = $this->db->runQuery(
-                'UPDATE password_resets
-                 SET used_at = CURRENT_TIMESTAMP
-                 WHERE id = ? AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP',
-                [(int) $reset['id']]
-            );
-            if ($statement->rowCount() !== 1) {
-                $this->db->rollBack();
-                $this->renderInvalidResetLink();
-                return;
-            }
-
-            $this->db->runQuery(
-                'UPDATE users
-                 SET password_hash = ?, token_version = token_version + 1
-                 WHERE id = ?',
-                [$passwordHash, (int) $reset['user_id']]
-            );
-            $this->db->runQuery(
-                'UPDATE password_resets
-                 SET used_at = CURRENT_TIMESTAMP
-                 WHERE user_id = ? AND used_at IS NULL',
-                [(int) $reset['user_id']]
-            );
-            $this->auditLog->record(
-                (int) $reset['user_id'],
-                'user.password_reset',
-                'user',
-                (int) $reset['user_id']
-            );
-            $this->db->commit();
-        } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            throw $exception;
+        if (!$this->passwordResets->complete($token, $password)) {
+            $this->renderInvalidResetLink();
+            return;
         }
 
         $this->session->set('auth_notice', 'Votre mot de passe a été modifié. Vous pouvez vous connecter.');
@@ -354,7 +286,7 @@ class AuthController
         $user = null;
         if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false && $password !== '') {
             $user = $this->db->fetchRow(
-                'SELECT id, password_hash, role, is_active, token_version
+                'SELECT id, password_hash, role, is_active, token_version, email_verified_at
                  FROM users WHERE email = ?',
                 [$email]
             );
@@ -366,6 +298,7 @@ class AuthController
             || (int) $user['is_active'] !== 1
             || ($adminOnly && (string) $user['role'] !== 'admin')
         ) {
+            $this->auditLog->record(null, 'auth.login_failed', 'authentication', null);
             $retryAfter = $this->loginRateLimiter->recordFailure($email, $ipAddress);
             if ($retryAfter > 0) {
                 $this->renderRateLimitResponse($view, $title, $email, $retryAfter, null, $next);
@@ -387,6 +320,7 @@ class AuthController
         $this->session->regenerate(true);
         $this->session->set('user_id', (int) $user['id']);
         $this->session->set('role', $role);
+        $this->session->set('email_verified', $user['email_verified_at'] !== null);
         $this->session->set('customer_id', $customer === null ? null : (int) $customer['id']);
         $this->session->set('token_version', (int) $user['token_version']);
         $this->session->set('csrf_token', bin2hex(random_bytes(32)));
@@ -443,25 +377,6 @@ class AuthController
     {
         $value = $_GET[$key] ?? '';
         return is_string($value) ? $value : '';
-    }
-
-    private function findValidReset(string $token): ?Collection
-    {
-        if (!preg_match('/\A[a-f0-9]{64}\z/D', $token)) {
-            return null;
-        }
-
-        return $this->db->fetchRow(
-            'SELECT id, user_id
-             FROM password_resets
-             WHERE token_hash = ? AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP',
-            [hash('sha256', $token)]
-        );
-    }
-
-    private function canExposeResetLink(): bool
-    {
-        return $this->config->env() === 'development' && $this->config->isDebug();
     }
 
     private function setSensitiveResponseHeaders(): void
