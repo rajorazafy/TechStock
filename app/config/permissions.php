@@ -7,9 +7,9 @@
  */
 
 return [
-    'customers.view'   => ['user', 'manager', 'admin'],
-    'customers.create' => ['user', 'admin'],
-    'customers.update' => ['user', 'admin'],
+    'customers.view'   => ['manager', 'admin'],
+    'customers.create' => ['manager', 'admin'],
+    'customers.update' => ['manager', 'admin'],
     'customers.delete' => ['admin'],
     'accounts.manage'  => ['admin'], // liste, activation, désactivation
     'accounts.role'    => ['admin'], // changement de rôle

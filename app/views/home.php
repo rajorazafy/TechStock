@@ -1,5 +1,13 @@
 <?php $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); ?>
 <section class="products-section">
+    <div class="card">
+        <h1>Bienvenue chez TechStock</h1>
+        <p>Consultez le catalogue ou connectez-vous à votre compte.</p>
+        <p>
+            <a class="btn" href="<?= $e($base_url) ?>home">Entrer comme visiteur</a>
+            <a class="btn btn-secondary" href="<?= $e($base_url) ?>admin/login">Connexion administrateur</a>
+        </p>
+    </div>
     <h2>À découvrir</h2>
     <p><a class="btn" href="<?= $e($base_url) ?>home">Voir le catalogue complet</a></p>
     <?php if (!$dbOk): ?>

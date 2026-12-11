@@ -27,6 +27,22 @@ $hasImage = $imageUrl !== ''
         <dt>Stock</dt><dd><?= (int) $product['stock'] ?></dd>
         <dt>Garantie</dt><dd><?= (int) $product['warranty_months'] ?> mois</dd>
     </dl>
+    <?php if ((int) $product['stock'] > 0 && empty($auth_user_id)): ?>
+        <p><a class="btn" href="<?= $e($base_url) ?>login?next=<?= rawurlencode('products/' . (int) $product['id']) ?>">
+            Se connecter pour ajouter au panier</a></p>
+    <?php elseif ((int) $product['stock'] > 0 && $auth_role === 'user'): ?>
+        <form method="post" action="<?= $e($base_url) ?>cart/add" class="inline-form">
+            <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
+            <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
+            <label>Quantité
+                <input type="number" name="quantity" min="1"
+                    max="<?= min(10000, (int) $product['stock']) ?>" value="1" required>
+            </label>
+            <button type="submit">Ajouter au panier</button>
+        </form>
+    <?php elseif ((int) $product['stock'] < 1): ?>
+        <p class="form-error">Ce produit est en rupture de stock.</p>
+    <?php endif; ?>
     <?php if ($canManage): ?>
         <p><a class="btn" href="<?= $e($base_url) ?>products/<?= (int) $product['id'] ?>/edit">Modifier</a></p>
         <form method="post" action="<?= $e($base_url) ?>products/<?= (int) $product['id'] ?>/archive">

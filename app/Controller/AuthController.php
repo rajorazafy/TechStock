@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Model\Customer;
+use App\Model\AuditLog;
 use App\Utils\Config;
 use App\Utils\LoginRateLimiter;
 use flight\database\SimplePdo;
@@ -29,6 +30,9 @@ class AuthController
     /** @var Customer */
     private $customers;
 
+    /** @var AuditLog */
+    private $auditLog;
+
     /** @var Session */
     private $session;
 
@@ -43,6 +47,7 @@ class AuthController
         Config $config,
         SimplePdo $db,
         Customer $customers,
+        AuditLog $auditLog,
         Session $session,
         LoginRateLimiter $loginRateLimiter
     ) {
@@ -50,6 +55,7 @@ class AuthController
         $this->config = $config;
         $this->db = $db;
         $this->customers = $customers;
+        $this->auditLog = $auditLog;
         $this->session = $session;
         $this->loginRateLimiter = $loginRateLimiter;
     }
@@ -100,10 +106,11 @@ class AuthController
             $this->db->runQuery(
                 'INSERT INTO users (name, email, password_hash, role, is_active)
                  VALUES (?, ?, ?, ?, ?)',
-                [$name, $email, password_hash($password, PASSWORD_DEFAULT), 'user', 1]
+                [$name, $email, password_hash($password, PASSWORD_DEFAULT), 'user', 0]
             );
             $userId = (int) $this->db->lastInsertId();
             $this->customers->createForUser($userId, $name, $phone);
+            $this->auditLog->record($userId, 'user.registered', 'user', $userId);
             $this->db->commit();
         } catch (Throwable $exception) {
             if ($this->db->inTransaction()) {
@@ -124,7 +131,7 @@ class AuthController
 
         $this->session->set(
             'auth_notice',
-            'Votre compte a été créé. Vous pouvez vous connecter.'
+            'Votre compte a été créé. Un administrateur doit l’activer avant votre première connexion.'
         );
         $this->redirect('login');
     }
@@ -141,6 +148,7 @@ class AuthController
             'error' => null,
             'notice' => is_string($notice) ? $notice : null,
             'email' => '',
+            'next' => $this->safeNext($this->queryValue('next')),
         ]);
     }
 
@@ -287,8 +295,14 @@ class AuthController
                  WHERE user_id = ? AND used_at IS NULL',
                 [(int) $reset['user_id']]
             );
+            $this->auditLog->record(
+                (int) $reset['user_id'],
+                'user.password_reset',
+                'user',
+                (int) $reset['user_id']
+            );
             $this->db->commit();
-        } catch (PDOException $exception) {
+        } catch (Throwable $exception) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
@@ -326,13 +340,14 @@ class AuthController
         $title = $adminOnly ? 'Connexion administrateur' : 'Connexion';
         $noticeValue = $adminOnly ? null : $this->session->get('auth_notice');
         $notice = is_string($noticeValue) ? $noticeValue : null;
+        $next = $adminOnly ? '' : $this->safeNext($this->postValue('next'));
         if (!$adminOnly) {
             $this->session->delete('auth_notice');
         }
 
         $retryAfter = $this->loginRateLimiter->retryAfter($email, $ipAddress);
         if ($retryAfter > 0) {
-            $this->renderRateLimitResponse($view, $title, $email, $retryAfter, $notice);
+            $this->renderRateLimitResponse($view, $title, $email, $retryAfter, $notice, $next);
             return;
         }
 
@@ -353,7 +368,7 @@ class AuthController
         ) {
             $retryAfter = $this->loginRateLimiter->recordFailure($email, $ipAddress);
             if ($retryAfter > 0) {
-                $this->renderRateLimitResponse($view, $title, $email, $retryAfter, null);
+                $this->renderRateLimitResponse($view, $title, $email, $retryAfter, null, $next);
                 return;
             }
 
@@ -361,6 +376,7 @@ class AuthController
                 'error' => 'Identifiants invalides ou compte inactif.',
                 'notice' => $notice,
                 'email' => $email,
+                'next' => $next,
             ]);
             return;
         }
@@ -381,7 +397,9 @@ class AuthController
                 : 'Connexion réussie.',
         ]);
 
-        $destination = in_array($role, ['manager', 'admin'], true) ? 'admin/dashboard' : '';
+        $destination = $role === 'user' && $next !== ''
+            ? $next
+            : (in_array($role, ['manager', 'admin'], true) ? 'admin/dashboard' : '');
         $this->redirect($destination);
     }
 
@@ -468,7 +486,8 @@ class AuthController
         string $title,
         string $email,
         int $retryAfter,
-        ?string $notice
+        ?string $notice,
+        string $next = ''
     ): void {
         $this->app->response()->status(429);
         $this->app->response()->header('Retry-After', (string) $retryAfter);
@@ -476,7 +495,13 @@ class AuthController
             'error' => 'Trop de tentatives. Veuillez réessayer plus tard.',
             'notice' => $notice,
             'email' => $email,
+            'next' => $next,
         ]);
+    }
+
+    private function safeNext(string $path): string
+    {
+        return preg_match('/\Aproducts\/[1-9][0-9]*\z/D', $path) === 1 ? $path : '';
     }
 
     private function redirect(string $path): void

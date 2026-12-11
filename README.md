@@ -14,16 +14,19 @@ Structure inspirée du squelette officiel [flightphp/skeleton](https://github.co
 composer install
 cp .env.example .env      # si le fichier .env n'existe pas encore
 composer db:init          # crée database/techstock.sqlite (schema.sql + seed.sql)
+composer test             # vérifie les règles de stock et de statut des commandes
 composer start            # http://localhost:8000
 ```
 
-Pour appliquer les ajouts idempotents de `database/schema.sql` à une base existante sans la supprimer, utiliser `composer db:schema`. Cette commande ajoute également les colonnes de description et de date de création des produits ainsi que la liaison des clients aux comptes.
+Pour appliquer les ajouts idempotents de `database/schema.sql` à une base existante sans la supprimer, utiliser `composer db:schema`. Cette commande ajoute les colonnes manquantes et met à niveau les anciens statuts de commande (`draft`, `validated`, `delivered`) vers `pending`, `paid` et `cancelled`. Les commandes existantes et leurs lignes sont conservées ; les stocks des anciens brouillons sont réservés pendant la migration.
 
 `composer db:init` supprime la base existante avant de la recréer. Pour appliquer des ajouts (colonnes, tables, index ou triggers) sans supprimer la base, utiliser `composer db:schema`.
 
-Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`.
+Comptes de démonstration (mot de passe `demo1234`) : `admin@techstock.test`, `manager@techstock.test`, `user@techstock.test`. Les comptes de démonstration sont actifs. Les comptes créés par inscription doivent être activés par un administrateur dans « Comptes ».
 
-L’inscription crée dans une même transaction un compte client et sa fiche client (un numéro de téléphone est requis). Pour associer une fiche historique à un compte existant, un administrateur peut exécuter `php scripts/link_customer_account.php <admin-id> <customer-id> <user-id>` ; le script affiche les identités et demande une confirmation explicite avant d’effectuer et d’auditer le lien.
+L’inscription crée dans une même transaction un compte client inactif et sa fiche client (un numéro de téléphone est requis). Une fois activé, le client peut modifier son profil, ajouter des produits au panier, passer une commande et consulter son historique. Le panier est conservé dans la session ; une commande réserve le stock dès sa création. Les statuts sont `pending` (en attente), `paid` (payée) et `cancelled` (annulée). L’annulation restitue le stock.
+
+Pour associer une fiche historique à un compte existant, un administrateur peut exécuter `php scripts/link_customer_account.php <admin-id> <customer-id> <user-id>` ; le script affiche les identités et demande une confirmation explicite avant d’effectuer et d’auditer le lien.
 
 ## Structure
 
@@ -37,7 +40,7 @@ techstock/
 |   |-- Controller/         # App\Controller\*  : code exécuté par les routes
 |   |-- Middleware/         # App\Middleware\*  : connexion, rôle, CSRF, en-têtes
 |   |-- Model/              # App\Model\*       : accès aux tables et journalisation
-|   |-- views/              # pages PHP (layout.php, home.php, auth/, customers/, products/, orders/, errors/)
+|   |-- views/              # pages PHP (layout.php, home.php, account/, auth/, cart/, customers/, products/, orders/, errors/)
 |   |-- cache/              # cache (non versionné)
 |   `-- log/                # journaux (non versionnés)
 |-- database/               # schema.sql, seed.sql, base SQLite (non versionnée)

@@ -18,6 +18,10 @@ $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
             <a href="<?= $e($base_url) ?>home">Catalogue</a>
             <?php if (!empty($auth_user_id)): ?>
                 <span>Rôle : <?= $e($auth_role ?? '') ?></span>
+                <?php if (($auth_role ?? '') === 'user'): ?>
+                    <a href="<?= $e($base_url) ?>cart">Panier</a>
+                    <a href="<?= $e($base_url) ?>account">Mon profil</a>
+                <?php endif; ?>
                 <?php if (in_array($auth_role, $permissions['customers.view'], true)): ?>
                     <a href="<?= $e($base_url) ?>customers">Clients</a>
                 <?php endif; ?>

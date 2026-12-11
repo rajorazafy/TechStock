@@ -82,7 +82,7 @@ $lines = $values['lines'] === [] ? [['product_id' => '', 'quantity' => '1']] : $
             </div>
         </template>
         <button class="btn-secondary" type="button" data-add-order-line>Ajouter une ligne</button>
-        <button type="submit">Enregistrer le brouillon</button>
+        <button type="submit">Enregistrer la commande</button>
     </form>
     <p><a href="<?= $e($base_url) ?>orders">Annuler</a></p>
 </section>

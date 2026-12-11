@@ -8,6 +8,7 @@ use App\Model\User;
 use App\Utils\Config;
 use flight\Engine;
 use flight\Session;
+use RuntimeException;
 
 /** Gestion des comptes : activation et rôles. */
 class UserController
@@ -55,9 +56,19 @@ class UserController
             return;
         }
 
-        $active = ($_POST['is_active'] ?? '') === '1' ? 1 : 0;
+        $submitted = $_POST['is_active'] ?? null;
+        if (!is_string($submitted) || !in_array($submitted, ['0', '1'], true)) {
+            $this->back('error', 'État de compte invalide.');
+            return;
+        }
+        $active = (int) $submitted;
         // token_version + 1 ferme les sessions ouvertes de ce compte
-        $this->users->setActive((int) $id, $active);
+        try {
+            $this->users->setActive((int) $id, $active, (int) $this->session->get('user_id'));
+        } catch (RuntimeException $exception) {
+            $this->back('error', $exception->getMessage());
+            return;
+        }
 
         $this->back('success', $active === 1 ? 'Compte activé.' : 'Compte désactivé.');
     }
@@ -74,7 +85,16 @@ class UserController
             return;
         }
 
-        $this->users->setRole((int) $id, $role);
+        try {
+            $this->users->setRole(
+                (int) $id,
+                $role,
+                (int) $this->session->get('user_id')
+            );
+        } catch (RuntimeException $exception) {
+            $this->back('error', $exception->getMessage());
+            return;
+        }
 
         $this->back('success', 'Rôle modifié.');
     }

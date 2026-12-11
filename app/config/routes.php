@@ -17,6 +17,8 @@ use App\Controller\CategoryController;
 use App\Controller\ProductController;
 use App\Controller\OrderController;
 use App\Controller\UserController;
+use App\Controller\CartController;
+use App\Controller\AccountController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\RoleMiddleware;
@@ -45,6 +47,21 @@ $router->group('', function (Router $router) {
 $router->group('', function (Router $router) {
     $router->post('/logout', [AuthController::class, 'logout']);
 }, [SecurityHeadersMiddleware::class, AuthMiddleware::class, CsrfMiddleware::class]);
+
+$router->group('', function (Router $router) {
+    $router->get('/account', [AccountController::class, 'show']);
+    $router->post('/account', [AccountController::class, 'update']);
+    $router->get('/cart', [CartController::class, 'index']);
+    $router->get('/checkout', [CartController::class, 'checkout']);
+    $router->post('/cart/add', [CartController::class, 'add']);
+    $router->post('/cart/update', [CartController::class, 'update']);
+    $router->post('/cart/remove', [CartController::class, 'remove']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class,
+    new RoleMiddleware($app, $session, ['user']),
+    CsrfMiddleware::class,
+]);
 
 // Pages protégées par un droit défini dans permissions.php
 $permissions = require __DIR__ . '/permissions.php';

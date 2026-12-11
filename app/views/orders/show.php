@@ -1,13 +1,12 @@
 <?php
 $e = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $statusLabels = [
-    'draft' => 'Brouillon',
-    'validated' => 'Validée',
-    'delivered' => 'Livrée',
+    'pending' => 'En attente',
+    'paid' => 'Payée',
     'cancelled' => 'Annulée',
 ];
-$isEditable = $isOwner && $order['status'] === 'draft';
-$canChangeStatus = ($isOwner && $order['status'] === 'draft') || $canManageAll;
+$isEditable = $isOwner && $order['status'] === 'pending';
+$canChangeStatus = ($isOwner && $order['status'] === 'pending') || $canManageAll;
 ?>
 <p class="breadcrumb">
     <a href="<?= $e($base_url) ?>">Accueil</a> /
@@ -48,23 +47,20 @@ $canChangeStatus = ($isOwner && $order['status'] === 'draft') || $canManageAll;
         <p><a class="btn btn-secondary" href="<?= $e($base_url) ?>orders/<?= (int) $order['id'] ?>/edit">Modifier le brouillon</a></p>
     <?php endif; ?>
     <?php if ($canChangeStatus): ?>
-        <?php if ($order['status'] === 'draft'): ?>
-            <form method="post" action="<?= $e($base_url) ?>orders/<?= (int) $order['id'] ?>/status" class="inline-form">
-                <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
-                <input type="hidden" name="status" value="validated">
-                <button type="submit">Valider la commande</button>
-            </form>
+        <?php if ($order['status'] === 'pending'): ?>
+            <?php if ($canManageAll): ?>
+                <form method="post" action="<?= $e($base_url) ?>orders/<?= (int) $order['id'] ?>/status" class="inline-form">
+                    <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
+                    <input type="hidden" name="status" value="paid">
+                    <button type="submit">Marquer comme payée</button>
+                </form>
+            <?php endif; ?>
             <form method="post" action="<?= $e($base_url) ?>orders/<?= (int) $order['id'] ?>/status" class="inline-form">
                 <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
                 <input type="hidden" name="status" value="cancelled">
                 <button type="submit" class="danger">Annuler la commande</button>
             </form>
-        <?php elseif ($canManageAll && $order['status'] === 'validated'): ?>
-            <form method="post" action="<?= $e($base_url) ?>orders/<?= (int) $order['id'] ?>/status" class="inline-form">
-                <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
-                <input type="hidden" name="status" value="delivered">
-                <button type="submit">Marquer comme livrée</button>
-            </form>
+        <?php elseif ($canManageAll && $order['status'] === 'paid'): ?>
             <form method="post" action="<?= $e($base_url) ?>orders/<?= (int) $order['id'] ?>/status" class="inline-form">
                 <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
                 <input type="hidden" name="status" value="cancelled">

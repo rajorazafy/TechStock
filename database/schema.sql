@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
     email         TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (email LIKE '%_@_%'),
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user','manager','admin')),
-    is_active     INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
+    is_active     INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0,1)),
     token_version INTEGER NOT NULL DEFAULT 0,
     created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -58,8 +58,8 @@ CREATE TABLE IF NOT EXISTS orders (
     id          INTEGER PRIMARY KEY,
     customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
     user_id     INTEGER NOT NULL REFERENCES users(id)     ON DELETE RESTRICT,
-    status      TEXT NOT NULL DEFAULT 'draft'
-                CHECK (status IN ('draft','validated','delivered','cancelled')),
+    status      TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending','paid','cancelled')),
     created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -107,13 +107,26 @@ CREATE INDEX IF NOT EXISTS ix_order_lines_order ON order_lines(order_id);
 CREATE INDEX IF NOT EXISTS ix_customers_name_nocase ON customers(name COLLATE NOCASE);
 
 -- Triggers : regles entre plusieurs tables.
--- Cycle d'une commande : draft -> validated -> delivered ; annulation possible depuis draft ou validated.
--- Le stock est retire a la validation et rendu si une commande validee est annulee.
+-- Une ligne reserve le stock lors de son ajout. L'annulation le restitue.
+
+DROP TRIGGER IF EXISTS order_new;
+DROP TRIGGER IF EXISTS order_customer_owner_insert;
+DROP TRIGGER IF EXISTS order_customer_owner_update;
+DROP TRIGGER IF EXISTS customer_soft_delete;
+DROP TRIGGER IF EXISTS line_check;
+DROP TRIGGER IF EXISTS line_no_update;
+DROP TRIGGER IF EXISTS line_delete_check;
+DROP TRIGGER IF EXISTS order_status;
+DROP TRIGGER IF EXISTS order_validate_stock;
+DROP TRIGGER IF EXISTS order_cancel_stock;
+DROP TRIGGER IF EXISTS order_no_delete;
+DROP TRIGGER IF EXISTS line_stock_out;
+DROP TRIGGER IF EXISTS line_stock_restore;
 
 CREATE TRIGGER IF NOT EXISTS order_new BEFORE INSERT ON orders
 BEGIN
-    SELECT RAISE(ABORT, 'nouvelle commande : statut draft obligatoire')
-    WHERE NEW.status <> 'draft';
+    SELECT RAISE(ABORT, 'nouvelle commande : statut pending obligatoire')
+    WHERE NEW.status <> 'pending';
 
     SELECT RAISE(ABORT, 'client supprime')
     WHERE EXISTS (SELECT 1 FROM customers WHERE id = NEW.customer_id AND deleted_at IS NOT NULL);
@@ -142,15 +155,15 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS customer_soft_delete BEFORE UPDATE OF deleted_at ON customers
 WHEN NEW.deleted_at IS NOT NULL
- AND EXISTS (SELECT 1 FROM orders WHERE customer_id = OLD.id AND status IN ('draft','validated'))
+ AND EXISTS (SELECT 1 FROM orders WHERE customer_id = OLD.id AND status = 'pending')
 BEGIN
     SELECT RAISE(ABORT, 'client avec une commande en cours');
 END;
 
 CREATE TRIGGER IF NOT EXISTS line_check BEFORE INSERT ON order_lines
 BEGIN
-    SELECT RAISE(ABORT, 'commande non modifiable : statut draft obligatoire')
-    WHERE (SELECT status FROM orders WHERE id = NEW.order_id) <> 'draft';
+    SELECT RAISE(ABORT, 'commande non modifiable : statut pending obligatoire')
+    WHERE (SELECT status FROM orders WHERE id = NEW.order_id) <> 'pending';
 
     SELECT RAISE(ABORT, 'produit supprime')
     WHERE EXISTS (SELECT 1 FROM products WHERE id = NEW.product_id AND deleted_at IS NOT NULL);
@@ -159,46 +172,42 @@ BEGIN
     WHERE NEW.unit_price <> (SELECT price FROM products WHERE id = NEW.product_id);
 END;
 
+CREATE TRIGGER IF NOT EXISTS line_stock_out AFTER INSERT ON order_lines
+BEGIN
+    UPDATE products SET stock = stock - NEW.quantity WHERE id = NEW.product_id;
+END;
+
 CREATE TRIGGER IF NOT EXISTS line_no_update BEFORE UPDATE ON order_lines
 BEGIN
     SELECT RAISE(ABORT, 'ligne non modifiable : supprimer puis ajouter');
 END;
 
 CREATE TRIGGER IF NOT EXISTS line_delete_check BEFORE DELETE ON order_lines
-WHEN (SELECT status FROM orders WHERE id = OLD.order_id) <> 'draft'
+WHEN (SELECT status FROM orders WHERE id = OLD.order_id) <> 'pending'
 BEGIN
-    SELECT RAISE(ABORT, 'commande non modifiable : statut draft obligatoire');
+    SELECT RAISE(ABORT, 'commande non modifiable : statut pending obligatoire');
+END;
+
+CREATE TRIGGER IF NOT EXISTS line_stock_restore AFTER DELETE ON order_lines
+BEGIN
+    UPDATE products SET stock = stock + OLD.quantity WHERE id = OLD.product_id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS order_status BEFORE UPDATE OF status ON orders
 BEGIN
-    SELECT RAISE(ABORT, 'commande terminee : statut definitif')
-    WHERE OLD.status IN ('delivered','cancelled') AND NEW.status <> OLD.status;
+    SELECT RAISE(ABORT, 'commande annulee : statut definitif')
+    WHERE OLD.status = 'cancelled' AND NEW.status <> OLD.status;
 
-    SELECT RAISE(ABORT, 'transition interdite : validated puis delivered')
-    WHERE OLD.status = 'draft' AND NEW.status = 'delivered';
+    SELECT RAISE(ABORT, 'transition interdite : retour a pending')
+    WHERE OLD.status = 'paid' AND NEW.status = 'pending';
 
-    SELECT RAISE(ABORT, 'transition interdite : retour a draft')
-    WHERE OLD.status = 'validated' AND NEW.status = 'draft';
-
-    SELECT RAISE(ABORT, 'commande vide : validation impossible')
-    WHERE OLD.status = 'draft' AND NEW.status = 'validated'
+    SELECT RAISE(ABORT, 'commande vide : paiement impossible')
+    WHERE OLD.status = 'pending' AND NEW.status = 'paid'
       AND NOT EXISTS (SELECT 1 FROM order_lines WHERE order_id = OLD.id);
 END;
 
-CREATE TRIGGER IF NOT EXISTS order_validate_stock AFTER UPDATE OF status ON orders
-WHEN OLD.status = 'draft' AND NEW.status = 'validated'
-BEGIN
-    UPDATE products
-    SET stock = stock - (
-        SELECT quantity FROM order_lines
-        WHERE order_id = NEW.id AND product_id = products.id
-    )
-    WHERE id IN (SELECT product_id FROM order_lines WHERE order_id = NEW.id);
-END;
-
 CREATE TRIGGER IF NOT EXISTS order_cancel_stock AFTER UPDATE OF status ON orders
-WHEN OLD.status = 'validated' AND NEW.status = 'cancelled'
+WHEN OLD.status IN ('pending','paid') AND NEW.status = 'cancelled'
 BEGIN
     UPDATE products
     SET stock = stock + (

@@ -12,16 +12,19 @@ $pageUrl = static function (int $number) use ($base_url, $filters): string {
     return $base_url . 'orders?' . http_build_query(array_merge($filters, ['page' => $number]));
 };
 $statusLabels = [
-    'draft' => 'Brouillon',
-    'validated' => 'Validée',
-    'delivered' => 'Livrée',
+    'pending' => 'En attente',
+    'paid' => 'Payée',
     'cancelled' => 'Annulée',
 ];
 ?>
 <p class="breadcrumb"><a href="<?= $e($base_url) ?>">Accueil</a> / Commandes</p>
 <section class="card">
     <h1>Commandes (<?= (int) $total ?>)</h1>
-    <p><a class="btn" href="<?= $e($base_url) ?>orders/create">Nouvelle commande</a></p>
+    <?php if ($canManageAll): ?>
+        <p><a class="btn" href="<?= $e($base_url) ?>orders/create">Nouvelle commande</a></p>
+    <?php else: ?>
+        <p><a class="btn" href="<?= $e($base_url) ?>cart">Voir mon panier</a></p>
+    <?php endif; ?>
 
     <form method="get" action="<?= $e($base_url) ?>orders" class="filter-form" data-debounce-search>
         <label for="order-search">Recherche (numéro, client, produit)</label>

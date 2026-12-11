@@ -41,6 +41,80 @@ if ($schema === false) {
 $db = DatabaseFactory::create($config);
 $db->exec('PRAGMA foreign_keys = ON');
 
+$orderTable = $db->fetchRow(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'orders'"
+);
+if ($orderTable !== null
+    && strpos((string) $orderTable['sql'], "'pending'") === false) {
+    $db->exec('PRAGMA foreign_keys = OFF');
+    $db->beginTransaction();
+    try {
+        foreach ([
+            'order_new',
+            'order_customer_owner_insert',
+            'order_customer_owner_update',
+            'customer_soft_delete',
+            'line_check',
+            'line_no_update',
+            'line_delete_check',
+            'order_status',
+            'order_validate_stock',
+            'order_cancel_stock',
+            'order_no_delete',
+        ] as $trigger) {
+            $db->exec('DROP TRIGGER IF EXISTS ' . $trigger);
+        }
+
+        $db->exec(
+            "CREATE TABLE orders_new (
+                id INTEGER PRIMARY KEY,
+                customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending','paid','cancelled')),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )"
+        );
+        $db->exec(
+            "INSERT INTO orders_new (id, customer_id, user_id, status, created_at)
+             SELECT id, customer_id, user_id,
+                    CASE status
+                        WHEN 'draft' THEN 'pending'
+                        WHEN 'validated' THEN 'paid'
+                        WHEN 'delivered' THEN 'paid'
+                        ELSE 'cancelled'
+                    END,
+                    created_at
+             FROM orders"
+        );
+        $db->exec(
+            "UPDATE products
+             SET stock = stock - (
+                 SELECT COALESCE(SUM(ol.quantity), 0)
+                 FROM order_lines ol
+                 JOIN orders old_order ON old_order.id = ol.order_id
+                 WHERE old_order.status = 'draft' AND ol.product_id = products.id
+             )
+             WHERE id IN (
+                 SELECT ol.product_id
+                 FROM order_lines ol
+                 JOIN orders old_order ON old_order.id = ol.order_id
+                 WHERE old_order.status = 'draft'
+             )"
+        );
+        $db->exec('DROP TABLE orders');
+        $db->exec('ALTER TABLE orders_new RENAME TO orders');
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $exception;
+    } finally {
+        $db->exec('PRAGMA foreign_keys = ON');
+    }
+}
+
 $existingCustomerTable = $db->fetchRow(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'customers'"
 );

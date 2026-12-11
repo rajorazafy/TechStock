@@ -5,10 +5,10 @@ declare(strict_types=1); // PHP refuse de convertir automatiquement un type en u
 namespace App\Controller;
 
 use App\Model\Product;
-use App\Utils\Config;
 use flight\database\SimplePdo;
 use flight\Engine;
 use PDOException;
+use Tracy\Debugger;
 
 /**
  * Page d'accueil publique ('/') : liste des produits actifs.
@@ -17,9 +17,6 @@ class HomeController
 {
     /** @var Engine<object> */
     private $app;
-
-    /** @var Config */
-    private $config;
 
     /** @var Product */
     private $products;
@@ -30,10 +27,9 @@ class HomeController
     /**
      * @param Engine<object> $app
      */
-    public function __construct(Engine $app, Config $config, Product $products, SimplePdo $db)
+    public function __construct(Engine $app, Product $products, SimplePdo $db)
     {
         $this->app = $app;
-        $this->config = $config;
         $this->products = $products;
         $this->db = $db;
     }
@@ -45,8 +41,9 @@ class HomeController
 
         try {
             $products = $this->products->featured(8);
-        } catch (\Throwable $e) {
-            $dbOk = false; // base absente : lancer composer db:init
+        } catch (PDOException $exception) {
+            Debugger::log($exception);
+            $dbOk = false;
         }
 
         $this->app->render('home', [

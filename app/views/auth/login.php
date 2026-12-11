@@ -11,6 +11,9 @@
 
     <form method="post" action="<?= $e($base_url) ?>login" class="auth-form">
         <input type="hidden" name="csrf_token" value="<?= $e($auth_csrf_token) ?>">
+        <?php if (!empty($next)): ?>
+            <input type="hidden" name="next" value="<?= $e($next) ?>">
+        <?php endif; ?>
 
         <label for="email">Adresse e-mail</label>
         <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required

@@ -51,24 +51,24 @@ INSERT OR IGNORE INTO orders (id, customer_id, user_id, status, created_at) VALU
  (1,
   (SELECT id FROM customers WHERE phone = '0340000001'),
   (SELECT id FROM users WHERE email = 'admin@techstock.test'),
-  'draft', datetime('now', '-2 hours')),
+  'pending', datetime('now', '-2 hours')),
  (2,
   (SELECT id FROM customers WHERE phone = '0320000002'),
   (SELECT id FROM users WHERE email = 'admin@techstock.test'),
-  'draft', datetime('now', '-1 day')),
+  'pending', datetime('now', '-1 day')),
  (3,
   (SELECT id FROM customers WHERE phone = '0330000003'),
   (SELECT id FROM users WHERE email = 'admin@techstock.test'),
-  'draft', datetime('now', '-3 days')),
+  'pending', datetime('now', '-3 days')),
  (4,
   (SELECT id FROM customers WHERE phone = '0340000001'),
   (SELECT id FROM users WHERE email = 'admin@techstock.test'),
-  'draft', datetime('now', '-10 days'));
+  'pending', datetime('now', '-10 days'));
 
 INSERT OR IGNORE INTO order_lines (order_id, product_id, quantity, unit_price)
 SELECT 1, p.id, 1, p.price
 FROM products p
-JOIN orders o ON o.id = 1 AND o.status = 'draft'
+JOIN orders o ON o.id = 1 AND o.status = 'pending'
 WHERE p.reference = 'LAP-001'
   AND NOT EXISTS (
       SELECT 1 FROM order_lines ol WHERE ol.order_id = o.id AND ol.product_id = p.id
@@ -77,7 +77,7 @@ WHERE p.reference = 'LAP-001'
 INSERT OR IGNORE INTO order_lines (order_id, product_id, quantity, unit_price)
 SELECT 2, p.id, 1, p.price
 FROM products p
-JOIN orders o ON o.id = 2 AND o.status = 'draft'
+JOIN orders o ON o.id = 2 AND o.status = 'pending'
 WHERE p.reference = 'PHN-001'
   AND NOT EXISTS (
       SELECT 1 FROM order_lines ol WHERE ol.order_id = o.id AND ol.product_id = p.id
@@ -86,7 +86,7 @@ WHERE p.reference = 'PHN-001'
 INSERT OR IGNORE INTO order_lines (order_id, product_id, quantity, unit_price)
 SELECT 2, p.id, 2, p.price
 FROM products p
-JOIN orders o ON o.id = 2 AND o.status = 'draft'
+JOIN orders o ON o.id = 2 AND o.status = 'pending'
 WHERE p.reference = 'ACC-001'
   AND NOT EXISTS (
       SELECT 1 FROM order_lines ol WHERE ol.order_id = o.id AND ol.product_id = p.id
@@ -95,7 +95,7 @@ WHERE p.reference = 'ACC-001'
 INSERT OR IGNORE INTO order_lines (order_id, product_id, quantity, unit_price)
 SELECT 3, p.id, 1, p.price
 FROM products p
-JOIN orders o ON o.id = 3 AND o.status = 'draft'
+JOIN orders o ON o.id = 3 AND o.status = 'pending'
 WHERE p.reference = 'LAP-002'
   AND NOT EXISTS (
       SELECT 1 FROM order_lines ol WHERE ol.order_id = o.id AND ol.product_id = p.id
@@ -104,17 +104,15 @@ WHERE p.reference = 'LAP-002'
 INSERT OR IGNORE INTO order_lines (order_id, product_id, quantity, unit_price)
 SELECT 4, p.id, 1, p.price
 FROM products p
-JOIN orders o ON o.id = 4 AND o.status = 'draft'
+JOIN orders o ON o.id = 4 AND o.status = 'pending'
 WHERE p.reference = 'CMP-001'
   AND NOT EXISTS (
       SELECT 1 FROM order_lines ol WHERE ol.order_id = o.id AND ol.product_id = p.id
   );
 
--- Commande 1 : draft. Commande 2 : validated (le stock diminue). Commande 3 : cancelled.
--- Commande 4 : validated puis delivered.
-UPDATE orders SET status = 'validated' WHERE id IN (2, 4) AND status = 'draft';
-UPDATE orders SET status = 'delivered' WHERE id = 4 AND status = 'validated';
-UPDATE orders SET status = 'cancelled' WHERE id = 3 AND status = 'draft';
+-- Les lignes reservent le stock. Les commandes 2 et 4 sont payees; la 3 est annulee.
+UPDATE orders SET status = 'paid' WHERE id IN (2, 4) AND status = 'pending';
+UPDATE orders SET status = 'cancelled' WHERE id = 3 AND status = 'pending';
 
 COMMIT;
 
