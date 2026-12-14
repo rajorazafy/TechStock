@@ -104,6 +104,34 @@ class AdminDashboardController
              WHERE deleted_at IS NULL AND stock <= 5
              ORDER BY stock, name COLLATE NOCASE LIMIT 10'
         );
+        $lowStockCount = $this->db->fetchRow(
+            'SELECT COUNT(*) AS total FROM products WHERE deleted_at IS NULL AND stock <= 5'
+        );
+        $productCount = $this->db->fetchRow(
+            'SELECT COUNT(*) AS total FROM products WHERE deleted_at IS NULL'
+        );
+        $customerCount = $this->db->fetchRow(
+            'SELECT COUNT(*) AS total FROM customers WHERE deleted_at IS NULL'
+        );
+        $orderCount = $this->db->fetchRow('SELECT COUNT(*) AS total FROM orders');
+        $bestSellers = $this->db->fetchAll(
+            "SELECT p.name, SUM(ol.quantity) AS units
+             FROM order_lines ol
+             JOIN orders o ON o.id = ol.order_id
+             JOIN products p ON p.id = ol.product_id
+             WHERE o.status = 'paid'
+             GROUP BY p.id
+             ORDER BY units DESC, p.name COLLATE NOCASE
+             LIMIT 5"
+        );
+        $categoryCounts = $this->db->fetchAll(
+            'SELECT c.name, COUNT(p.id) AS products
+             FROM categories c
+             LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL
+             GROUP BY c.id
+             ORDER BY products DESC, c.name COLLATE NOCASE
+             LIMIT 5'
+        );
         $recentOrders = $this->db->fetchAll(
             'SELECT o.id, o.status, c.name AS customer,
                     COALESCE(SUM(ol.quantity * ol.unit_price), 0) AS total_amount
@@ -124,6 +152,12 @@ class AdminDashboardController
             'dailyRevenue' => $dailyRevenue,
             'chartTimezoneLabel' => $chartUsesLocalTimezone ? date_default_timezone_get() : 'UTC',
             'lowStock' => $lowStock,
+            'lowStockCount' => (int) $lowStockCount['total'],
+            'productCount' => (int) $productCount['total'],
+            'customerCount' => (int) $customerCount['total'],
+            'orderCount' => (int) $orderCount['total'],
+            'bestSellers' => $bestSellers,
+            'categoryCounts' => $categoryCounts,
             'recentOrders' => $recentOrders,
         ], 'body');
         $this->app->render('layout', ['title' => 'Back-office']);
